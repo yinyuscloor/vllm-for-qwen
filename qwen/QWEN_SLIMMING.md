@@ -74,13 +74,13 @@
 
 分三组执行完毕：**r2a** 定制模型（清 quantization 引用 → 清 warmup 引用 → 删注册映射 → 删目录）；**r2b** 上游模型（先算 import 闭包再删）；**r2c** 解析链五项（模型删干净后的死代码，一项一步）。
 
-### L2 — 平台与后端（已确认仅 CUDA + 文本/VL）
+### L2 — 平台与后端（已确认仅 CUDA + 文本/VL）（✅ 已全部完成）
 
-| 目标                                                                                                                                                                                                                                                                                        | 说明                                                                                                                                                                         | 状态   |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| `vllm/platforms/`：`rocm.py`、`tpu.py`、`xpu.py`、`cpu.py`、`zen_cpu.py`                                                                                                                                                                                                        | 精简为 `cuda.py` + `interface.py`；`vllm/models/qwen3_5/amd`、`qwen3_5/xpu`、`qwen4_exp/amd` 同步删除                                                              | ⬜ r3a |
-| `csrc/` 本 fork 定制 kernel：`kimi_k3/`、`inkling2/`、`beam/`、`fused_muse_spark_*`、`fused_deepseek_v4_*`、`fused_minimax_m3_*`、`minimax_reduce_rms_*`、`hy_v4_ihc_*`、`hisparse_*`、`dsv3_fused_a_gemm.cu`、`nvfp4_ds_mla_*`；以及 `csrc/rocm/`、`csrc/cpu/` | 随模型删除后这些 kernel 无调用方；**必须同步清理 `csrc/torch_bindings.cpp`、`ops.h`、`CMakeLists.txt`，否则编译失败**                                            | ⬜ r3b |
-| `vllm/v1/attention/backends/`（可选）                                                                                                                                                                                                                                                     | 保留 `flash_attn.py`、`flashinfer.py`（qwen3_5 用 FLASH_ATTN + GDN_ATTN + FLASHINFER）、`gdn_attn.py` 等 Qwen 实际用到的后端；`rocm_*`、`zentorch_*`、`mla` 可删 | ⬜ r3c |
+| 目标 | 说明 | 状态 |
+| --- | --- | --- |
+| `vllm/platforms/`：`rocm.py`、`tpu.py`、`xpu.py`、`cpu.py`、`zen_cpu.py` | 已删除，`platforms/` 仅剩 `cuda.py` + `interface.py` + `__init__.py`（探测只留 CUDA）；`qwen3_5/amd`、`qwen3_5/xpu`、`qwen4_exp/amd` 已同步删除（30 文件/10240 行 + 3412 行） | ✅ r3a |
+| `csrc/` 本 fork 定制 kernel 与 `csrc/rocm/`、`csrc/cpu/` | 已删除（r3b-1 根级 17 文件 + r3b-2 五目录，合计净删约 9.3 万行）；`torch_bindings.cpp`/`ops.h`/`CMakeLists.txt` 已同步。**注意：slim 镜像复用预编译 .so，本轮未做完整源码编译验证，正式部署前需一次完整构建** | ✅ r3b |
+| `vllm/v1/attention/backends/`（可选） | 已完成：registry 删除非 CUDA 及已删模型后端条目，删除 14 个非 CUDA 后端文件，并清理 Qwen 运行路径上的失效枚举引用（mm_encoder_attention、qwen2_vl 等）；保留 flash_attn/flashinfer/gdn_attn 等 Qwen 实际用到的后端 | ✅ r3c |
 | `vllm/v1/spec_decode/`、`vllm/lora/`、`vllm/multimodal/`                                                                                                                                                                                                                              | **不建议删**：Qwen 的 eagle3/mtp、VL 模型都依赖（保留项，不占轮次）                                                                                                    | 保留   |
 
 分三步执行：**r3a** 纯 Python 平台代码；**r3b** csrc 精简（构建硬耦合，绑定/头文件/CMake 三处一起改）；**r3c** attention 后端精简（可选）。
@@ -110,10 +110,10 @@
 | r2a-1～4  | 删 `vllm/models/` 非 Qwen 定制模型（清 quantization 引用 → 清 warmup 引用 → 删注册映射 → 删目录）                       | ✅ 已完成 |
 | r2b       | 删 `vllm/model_executor/models/` 非 Qwen 上游模型 + 同步 `registry.py`（含 expert_substitution 误删恢复）                | ✅ 已完成 |
 | r2c-1～5  | 解析链精简：reasoning → tool_parsers → renderers → tokenizers → parser，一项一步 + 同步各注册表（含 harmony 懒加载修复） | ✅ 已完成 |
-| r3a       | L2 平台 Python 代码精简（`platforms/` 非 CUDA + `models/*/amdxpu`）                                                      | ⬜ 下一步 |
-| r3b       | L2 `csrc/` 定制 kernel + `csrc/rocm`、`csrc/cpu` 删除 + 同步 `torch_bindings.cpp`/`ops.h`/`CMakeLists.txt`       | ⬜        |
-| r3c       | L2（可选）attention 后端精简                                                                                                 | ⬜        |
-| r4a       | L3 `rust/` 前端跳过构建                                                                                                    | ⬜        |
+| r3a       | L2 平台 Python 代码精简（`platforms/` 非 CUDA + `models/*/amdxpu`）                                                      | ✅ 已完成 |
+| r3b       | L2 `csrc/` 定制 kernel + `csrc/rocm`、`csrc/cpu` 删除 + 同步 `torch_bindings.cpp`/`ops.h`/`CMakeLists.txt`（slim 镜像复用预编译 .so，未做完整源码编译验证，正式部署前需一次完整构建） | ✅ 已完成 |
+| r3c       | L2（可选）attention 后端精简                                                                                                 | ✅ 已完成 |
+| r4a       | L3 `rust/` 前端跳过构建                                                                                                    | ⬜ 下一步 |
 | r4b       | L3 KV connector / kv_offload 裁剪                                                                                            | ⬜        |
 | r4c       | L3 `vllm/benchmarks/`、`profiler/`、`tracing/`、`usage/` 裁剪                                                        | ⬜        |
 
@@ -185,7 +185,13 @@ docker run ... vllm-slim:r<N-1> ...   # 回到上一轮通过的镜像
 - 误删后恢复的基础设施：`model_executor/models/expert_substitution.py`（模型加载必经）、`tool_parsers/` 的 `streaming.py`/`structural_tag_registry.py`/`tool_strict_level.py`（解析框架与 CLI 参数依赖）。删目录前应先排查同名目录下的"非模型"工具文件。
 - `parser/harmony.py` 被 `parser/__init__.py` 和 responses API 模块级引用，保留文件、其 gptoss 依赖改懒加载；`parser/response_template*.py` + `chat_parsing/` 是 parser_manager 组合解析器的必经路径，保留。
 - `tokenizers/mistral.py` 被保留的 `pixtral.py`（Qwen VL 依赖）引用，不能按"mistral 是非 Qwen 模型"直接删。
-- `qwen4_exp/common/ngram_embedding.py` 对已删 deepseek_v41 engram 的依赖已改懒加载 + ImportError 回退；`qwen3_5/amd` 对 minimax_m3 的依赖留待 r3a 删 amd 目录时解决。
+- `qwen4_exp/common/ngram_embedding.py` 对已删 deepseek_v41 engram 的依赖已改懒加载 + ImportError 回退；`qwen3_5/amd` 对 minimax_m3 的依赖已随 r3a-1 删 amd 目录解决。
+
+**r3 补充**：
+
+- 删除后端枚举成员时，要同时清理"运行时会执行的集合成员/字典键"引用——Qwen 自己的文件（`qwen2_vl.py`、`qwen2_5_vl.py`、`mm_encoder_attention.py`）也引用了 `ROCM_AITER_FA`，不是只有被删模型的文件才引用。
+- `nvfp4_ds_mla_cache.h` 被保留的 `cache_kernels.cu` include，头文件保留、仅删 .cu 与 op 注册。
+- CMake HIP-only 分支仍有对已删 `csrc/rocm/` 文件的引用：ROCm 构建已不再支持，这些是不会执行的死分支，不影响 CUDA；如需彻底清理可后续单独做。
 
 **Dockerfile.slim 机制相关**（已踩过的坑，勿回退这些设计）
 
