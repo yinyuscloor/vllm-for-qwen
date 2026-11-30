@@ -132,11 +132,6 @@ class KVConnectorFactory:
                 logger.error(msg)
                 raise ValueError(msg)
         elif connector_name in cls._registry:
-            if connector_name == "NixlConnector":
-                mode = kv_transfer_config.get_from_extra_config("transfer_mode", "pull")
-                if mode not in ("pull", "push"):
-                    raise ValueError(f"Invalid NixlConnector transfer_mode: {mode!r}")
-                connector_name = f"Nixl{mode.capitalize()}Connector"
             connector_cls = cls._registry[connector_name]()
         else:
             raise ValueError(f"Unsupported connector type: {connector_name}")
@@ -147,18 +142,7 @@ class KVConnectorFactory:
         """How the configured connector reaches the device KV cache, from its
         `kv_cache_access` classmethod."""
         connector_cls = cls.get_connector_class(kv_transfer_config)
-        access = connector_cls.kv_cache_access(kv_transfer_config)
-        # TODO: drop once the minimum lmcache version overrides the classmethod.
-        # The lmcache package's LMCacheMPConnector, which replaces vLLM's
-        # builtin one when installed, may predate it.
-        if (
-            kv_transfer_config.kv_connector == "LMCacheMPConnector"
-            and not kv_transfer_config.kv_connector_module_path
-            and next(c for c in connector_cls.__mro__ if "kv_cache_access" in vars(c))
-            is KVConnectorBaseType
-        ):
-            access = KVCacheAccess.LEGACY_IPC
-        return access
+        return connector_cls.kv_cache_access(kv_transfer_config)
 
     @classmethod
     def supports_hma_config(cls, kv_transfer_config: "KVTransferConfig") -> bool:
@@ -195,57 +179,9 @@ KVConnectorFactory.register_connector(
 )
 
 KVConnectorFactory.register_connector(
-    "LMCacheConnectorV1",
-    "vllm.distributed.kv_transfer.kv_connector.v1.lmcache_connector",
-    "LMCacheConnectorV1",
-)
-
-KVConnectorFactory.register_connector(
-    "LMCacheMPConnector",
-    "vllm.distributed.kv_transfer.kv_connector.v1.lmcache_mp_connector",
-    "LMCacheMPConnector",
-)
-
-KVConnectorFactory.register_connector(
-    "NixlConnector",
-    "vllm.distributed.kv_transfer.kv_connector.v1.nixl",
-    "NixlConnector",
-)
-
-KVConnectorFactory.register_connector(
-    "NixlPullConnector",
-    "vllm.distributed.kv_transfer.kv_connector.v1.nixl",
-    "NixlPullConnector",
-)
-
-KVConnectorFactory.register_connector(
-    "NixlPushConnector",
-    "vllm.distributed.kv_transfer.kv_connector.v1.nixl",
-    "NixlPushConnector",
-)
-
-KVConnectorFactory.register_connector(
     "MultiConnector",
     "vllm.distributed.kv_transfer.kv_connector.v1.multi_connector",
     "MultiConnector",
-)
-
-KVConnectorFactory.register_connector(
-    "HiSparseConnector",
-    "vllm.distributed.kv_transfer.kv_connector.v1.hisparse.connector",
-    "HiSparseConnector",
-)
-
-KVConnectorFactory.register_connector(
-    "MoRIIOConnector",
-    "vllm.distributed.kv_transfer.kv_connector.v1.moriio.moriio_connector",
-    "MoRIIOConnector",
-)
-
-KVConnectorFactory.register_connector(
-    "OffloadingConnector",
-    "vllm.distributed.kv_transfer.kv_connector.v1.offloading_connector",
-    "OffloadingConnector",
 )
 
 KVConnectorFactory.register_connector(
@@ -255,32 +191,7 @@ KVConnectorFactory.register_connector(
 )
 
 KVConnectorFactory.register_connector(
-    "MooncakeConnector",
-    "vllm.distributed.kv_transfer.kv_connector.v1.mooncake.mooncake_connector",
-    "MooncakeConnector",
-)
-KVConnectorFactory.register_connector(
-    "MooncakeStoreConnector",
-    "vllm.distributed.kv_transfer.kv_connector.v1.mooncake_store.connector",
-    "MooncakeStoreConnector",
-)
-KVConnectorFactory.register_connector(
-    "UMBPStoreConnector",
-    "vllm.distributed.kv_transfer.kv_connector.v1.umbp",
-    "UMBPStoreConnector",
-)
-KVConnectorFactory.register_connector(
-    "FlexKVConnectorV1",
-    "vllm.distributed.kv_transfer.kv_connector.v1.flexkv_connector",
-    "FlexKVConnectorV1",
-)
-KVConnectorFactory.register_connector(
     "SimpleCPUOffloadConnector",
     "vllm.distributed.kv_transfer.kv_connector.v1.simple_cpu_offload_connector",
     "SimpleCPUOffloadConnector",
-)
-KVConnectorFactory.register_connector(
-    "HF3FSKVConnector",
-    "vllm.distributed.kv_transfer.kv_connector.v1.hf3fs.hf3fs_connector",
-    "HF3FSKVConnector",
 )
