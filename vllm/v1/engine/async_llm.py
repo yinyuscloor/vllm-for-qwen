@@ -51,7 +51,6 @@ from vllm.tasks import SupportedTask
 from vllm.tokenizers import TokenizerLike
 from vllm.tracing import init_tracer, log_tracing_disabled_warning
 from vllm.transformers_utils.config import maybe_register_config_serialize_by_value
-from vllm.usage.usage_lib import UsageContext
 from vllm.utils.async_utils import cancel_task_threadsafe
 from vllm.utils.collection_utils import as_list
 from vllm.v1.engine import CheckpointState, EngineCoreRequest, PauseMode
@@ -99,7 +98,7 @@ class AsyncLLM(EngineClient):
         vllm_config: VllmConfig,
         executor_class: type[Executor],
         log_stats: bool,
-        usage_context: UsageContext = UsageContext.ENGINE_CONTEXT,
+        usage_context: str = "engine_context",
         mm_registry: MultiModalRegistry = MULTIMODAL_REGISTRY,
         log_requests: bool = True,
         start_engine_loop: bool = True,
@@ -254,7 +253,7 @@ class AsyncLLM(EngineClient):
         cls,
         vllm_config: VllmConfig,
         start_engine_loop: bool = True,
-        usage_context: UsageContext = UsageContext.ENGINE_CONTEXT,
+        usage_context: str = "engine_context",
         stat_loggers: list[StatLoggerFactory] | None = None,
         enable_log_requests: bool = False,
         aggregate_engine_logging: bool = False,
@@ -283,7 +282,7 @@ class AsyncLLM(EngineClient):
         cls,
         engine_args: AsyncEngineArgs,
         start_engine_loop: bool = True,
-        usage_context: UsageContext = UsageContext.ENGINE_CONTEXT,
+        usage_context: str = "engine_context",
         stat_loggers: list[StatLoggerFactory] | None = None,
     ) -> "AsyncLLM":
         """Create an AsyncLLM from the EngineArgs."""

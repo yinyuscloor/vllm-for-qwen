@@ -48,7 +48,6 @@ from vllm.renderers.chat_utils import (
 )
 from vllm.sampling_params import SamplingParams
 from vllm.tokenizers import TokenizerLike
-from vllm.usage.usage_lib import UsageContext
 from vllm.utils.counter import Counter
 from vllm.v1.engine import PauseMode
 from vllm.v1.engine.llm_engine import LLMEngine
@@ -360,7 +359,7 @@ class LLM(
         log_non_default_args(engine_args)
 
         self.llm_engine = LLMEngine.from_engine_args(
-            engine_args=engine_args, usage_context=UsageContext.LLM_CLASS
+            engine_args=engine_args, usage_context="llm_class"
         )
         self.model_config = self.llm_engine.model_config
         self.engine_class = type(self.llm_engine)

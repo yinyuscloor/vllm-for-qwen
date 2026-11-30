@@ -1147,7 +1147,6 @@ async def run_batch(
 
 async def main(args: Namespace):
     from vllm.entrypoints.launchers.api_server.entry import build_async_engine_client
-    from vllm.usage.usage_lib import UsageContext
 
     validate_run_batch_args(args)
     ignore_admission_limits(args)
@@ -1160,7 +1159,7 @@ async def main(args: Namespace):
 
         async with build_async_engine_client(
             args,
-            usage_context=UsageContext.OPENAI_BATCH_RUNNER,
+            usage_context="openai_batch_runner",
         ) as engine_client:
             await run_batch(engine_client, args, input_file, num_requests)
 

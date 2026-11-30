@@ -29,7 +29,6 @@ from torch.autograd.profiler import record_function
 
 import vllm.envs as envs
 from vllm.logger import init_logger
-from vllm.usage.usage_lib import UsageContext, is_usage_stats_enabled, usage_message
 from vllm.utils.network_utils import ZmqListener, get_open_zmq_ipc_path, get_tcp_uri
 from vllm.utils.system_utils import decorate_logs, kill_process_tree, set_process_title
 from vllm.utils.torch_utils import PIN_MEMORY, TORCH_DTYPE_TO_NUMPY_DTYPE
@@ -737,101 +736,9 @@ def _shutdown_processes_and_cleanup_listeners(
             listener.cleanup()
 
 
-def report_usage_stats(
-    vllm_config, usage_context: UsageContext = UsageContext.ENGINE_CONTEXT
-) -> None:
-    """Report usage statistics if enabled."""
-    if not is_usage_stats_enabled():
-        return
-
-    from vllm.model_executor.model_loader import get_architecture_class_name
-
-    model_config = vllm_config.model_config
-    scheduler_config = vllm_config.scheduler_config
-    parallel_config = vllm_config.parallel_config
-    attention_config = vllm_config.attention_config
-    compilation_config = vllm_config.compilation_config
-    speculative_config = vllm_config.speculative_config
-
-    # Prepare KV connector string if applicable
-    kv_connector = None
-    if vllm_config.kv_transfer_config is not None:
-        kv_connector = vllm_config.kv_transfer_config.kv_connector
-
-    # Attention backend is None when set to "auto" (resolved at runtime per platform).
-    attention_backend = (
-        attention_config.backend.name if attention_config.backend is not None else None
-    )
-
-    # CompilationMode is an IntEnum; report the name for readability in dashboards.
-    compilation_mode = (
-        compilation_config.mode.name if compilation_config.mode is not None else None
-    )
-
-    # Speculative decoding fields default to None when spec decode is disabled.
-    spec_decode_method = (
-        speculative_config.method if speculative_config is not None else None
-    )
-    num_speculative_tokens = (
-        speculative_config.num_speculative_tokens
-        if speculative_config is not None
-        else None
-    )
-
-    if model_config.using_transformers_backend():
-        backend_cls = model_config._model_info.architecture
-        # Show what was wrapped e.g. TransformersForCausalLM(Starcoder2ForCausalLM)
-        architecture = f"{backend_cls}({model_config.architectures[0]})"
-    else:
-        architecture = get_architecture_class_name(model_config)
-
-    usage_message.report_usage(
-        architecture,
-        usage_context,
-        extra_kvs={
-            # Common configuration
-            "dtype": str(model_config.dtype),
-            "block_size": vllm_config.cache_config.block_size,
-            # Reported at worker init: the extensible KV cache default (1.0) is
-            # still shown if the driver probe later falls back to 0.92.
-            "gpu_memory_utilization": (
-                vllm_config.cache_config.resolved_gpu_memory_utilization
-            ),
-            "kv_cache_memory_bytes": vllm_config.cache_config.kv_cache_memory_bytes,
-            # Quantization
-            "quantization": model_config.quantization,
-            "kv_cache_dtype": str(vllm_config.cache_config.cache_dtype),
-            # Feature flags
-            "enable_lora": bool(vllm_config.lora_config),
-            "enable_prefix_caching": vllm_config.cache_config.enable_prefix_caching,
-            "enforce_eager": model_config.enforce_eager,
-            "disable_custom_all_reduce": parallel_config.disable_custom_all_reduce,
-            # Distributed parallelism settings
-            "tensor_parallel_size": parallel_config.tensor_parallel_size,
-            "data_parallel_size": parallel_config.data_parallel_size,
-            "pipeline_parallel_size": parallel_config.pipeline_parallel_size,
-            "enable_expert_parallel": parallel_config.enable_expert_parallel,
-            # All2All backend for MoE expert parallel
-            "all2all_backend": parallel_config.all2all_backend,
-            # KV connector used
-            "kv_connector": kv_connector,
-            # Batching limits — tuning knobs operators commonly override
-            "max_model_len": model_config.max_model_len,
-            "max_num_seqs": scheduler_config.max_num_seqs,
-            "max_num_batched_tokens": scheduler_config.max_num_batched_tokens,
-            # Attention backend (user-requested; None = auto-selected at runtime)
-            "attention_backend": attention_backend,
-            # torch.compile mode (e.g. NONE, STOCK_TORCH_COMPILE, VLLM_COMPILE)
-            "compilation_mode": compilation_mode,
-            # Speculative decoding configuration
-            "spec_decode_method": spec_decode_method,
-            "num_speculative_tokens": num_speculative_tokens,
-            # Wide expert parallel: load balancer + redundant/total expert counts
-            "enable_eplb": parallel_config.enable_eplb,
-            "num_redundant_experts": parallel_config.eplb_config.num_redundant_experts,
-            "num_experts": model_config.get_num_experts(),
-        },
-    )
+def report_usage_stats(vllm_config, usage_context=None) -> None:
+    """No-op placeholder for the removed usage-reporting module."""
+    return
 
 
 _PROFILER_FUNC = None

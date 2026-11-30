@@ -46,7 +46,6 @@ from vllm import envs
 from vllm.engine.arg_utils import AsyncEngineArgs
 from vllm.entrypoints.common.startup import log_version_and_model
 from vllm.logger import configure_logging_from_args, init_logger
-from vllm.usage.usage_lib import UsageContext
 from vllm.utils.argparse_utils import FlexibleArgumentParser
 from vllm.v1.engine.async_llm import AsyncLLM
 from vllm.version import __version__ as VLLM_VERSION
@@ -175,13 +174,13 @@ async def serve_grpc(args: argparse.Namespace):
 
     # Build vLLM config
     vllm_config = engine_args.create_engine_config(
-        usage_context=UsageContext.OPENAI_API_SERVER,
+        usage_context="openai_api_server",
     )
 
     # Create AsyncLLM
     async_llm = AsyncLLM.from_vllm_config(
         vllm_config=vllm_config,
-        usage_context=UsageContext.OPENAI_API_SERVER,
+        usage_context="openai_api_server",
         enable_log_requests=args.enable_log_requests,
         disable_log_stats=args.disable_log_stats,
     )

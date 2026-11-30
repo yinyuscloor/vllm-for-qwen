@@ -52,7 +52,6 @@ from vllm.model_executor.model_loader.weight_cache.weight_seed.utils import (
     peer_cache_config,
     seed_address,
 )
-from vllm.usage.usage_lib import UsageContext
 from vllm.utils.network_utils import get_distributed_init_method, get_open_port
 
 if typing.TYPE_CHECKING:
@@ -310,7 +309,7 @@ class PreloadSubcommand(CLISubcommand):
         engine_args = EngineArgs.from_cli_args(args)
         # Warmup context for flashinfer autotune.
         usage_context = (
-            UsageContext.OPENAI_API_SERVER
+            "openai_api_server"
             if engine_args.kernel_config.enable_flashinfer_autotune is not False
             else None
         )

@@ -17,7 +17,6 @@ from vllm.engine.arg_utils import AsyncEngineArgs
 from vllm.engine.protocol import EngineClient
 from vllm.entrypoints.common.cli_args import init_parser_plugin
 from vllm.logger import configure_logging_from_args, init_logger
-from vllm.usage.usage_lib import UsageContext
 from vllm.utils.system_utils import decorate_logs
 
 from ..app import build_app
@@ -35,7 +34,7 @@ logger = init_logger("vllm.entrypoints.launchers.api_server.entry")
 async def build_async_engine_client(
     args: Namespace,
     *,
-    usage_context: UsageContext = UsageContext.OPENAI_API_SERVER,
+    usage_context: str = "openai_api_server",
     client_config: dict[str, Any] | None = None,
 ) -> AsyncGenerator[EngineClient]:
     if os.getenv("VLLM_WORKER_MULTIPROC_METHOD") == "forkserver":
@@ -69,7 +68,7 @@ async def build_async_engine_client(
 async def build_async_engine_client_from_engine_args(
     engine_args: AsyncEngineArgs,
     *,
-    usage_context: UsageContext = UsageContext.OPENAI_API_SERVER,
+    usage_context: str = "openai_api_server",
     client_config: dict[str, Any] | None = None,
 ) -> AsyncGenerator[EngineClient]:
     """Create EngineClient, either:

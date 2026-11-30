@@ -32,7 +32,6 @@ from vllm.sampling_params import SamplingParams
 from vllm.tasks import SupportedTask
 from vllm.tokenizers import TokenizerLike
 from vllm.tracing import init_tracer
-from vllm.usage.usage_lib import UsageContext
 from vllm.v1.engine import EngineCoreRequest, PauseMode
 from vllm.v1.engine.core_client import EngineCoreClient
 from vllm.v1.engine.input_processor import InputProcessor
@@ -60,7 +59,7 @@ class LLMEngine:
         executor_class: type[Executor],
         log_stats: bool,
         aggregate_engine_logging: bool = False,
-        usage_context: UsageContext = UsageContext.ENGINE_CONTEXT,
+        usage_context: str = "engine_context",
         stat_loggers: list[StatLoggerFactory] | None = None,
         mm_registry: MultiModalRegistry = MULTIMODAL_REGISTRY,
         multiprocess_mode: bool = False,
@@ -161,7 +160,7 @@ class LLMEngine:
     def from_vllm_config(
         cls,
         vllm_config: VllmConfig,
-        usage_context: UsageContext = UsageContext.ENGINE_CONTEXT,
+        usage_context: str = "engine_context",
         stat_loggers: list[StatLoggerFactory] | None = None,
         disable_log_stats: bool = False,
     ) -> "LLMEngine":
@@ -178,7 +177,7 @@ class LLMEngine:
     def from_engine_args(
         cls,
         engine_args: EngineArgs,
-        usage_context: UsageContext = UsageContext.ENGINE_CONTEXT,
+        usage_context: str = "engine_context",
         stat_loggers: list[StatLoggerFactory] | None = None,
         enable_multiprocessing: bool = False,
     ) -> "LLMEngine":

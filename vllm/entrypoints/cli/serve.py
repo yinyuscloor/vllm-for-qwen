@@ -21,7 +21,6 @@ from vllm.entrypoints.launchers.dp_supervisor import run_dp_supervisor
 from vllm.entrypoints.launchers.launcher import create_server_socket
 from vllm.logger import init_logger
 from vllm.reasoning import ReasoningParserManager
-from vllm.usage.usage_lib import UsageContext
 from vllm.utils.argparse_utils import FlexibleArgumentParser
 from vllm.utils.network_utils import get_tcp_uri
 from vllm.v1.engine.utils import CoreEngineProcManager, launch_core_engines
@@ -188,7 +187,7 @@ def run_headless(args: argparse.Namespace):
     # Create the EngineConfig.
     engine_args = vllm.AsyncEngineArgs.from_cli_args(args)
     propagate_flash_late_interaction(args, engine_args)
-    usage_context = UsageContext.OPENAI_API_SERVER
+    usage_context = "openai_api_server"
     vllm_config = engine_args.create_engine_config(
         usage_context=usage_context, headless=True
     )
@@ -324,7 +323,7 @@ def run_multi_api_server(args: argparse.Namespace):
         # receiver cache would never be hit.
         engine_args.mm_processor_cache_gb = 0
 
-    usage_context = UsageContext.OPENAI_API_SERVER
+    usage_context = "openai_api_server"
     vllm_config = engine_args.create_engine_config(usage_context=usage_context)
 
     if num_api_servers > 1 and envs.VLLM_ALLOW_RUNTIME_LORA_UPDATING:

@@ -141,7 +141,6 @@ if TYPE_CHECKING:
     from vllm.config.quantization import QuantizationConfigArgs
     from vllm.model_executor.layers.quantization import QuantizationMethods
     from vllm.model_executor.model_loader import LoadFormats
-    from vllm.usage.usage_lib import UsageContext
     from vllm.v1.executor import Executor
 else:
     Executor = Any
@@ -2259,7 +2258,7 @@ class EngineArgs:
 
     def create_engine_config(
         self,
-        usage_context: UsageContext | None = None,
+        usage_context: str | None = None,
         headless: bool = False,
     ) -> VllmConfig:
         """Create the VllmConfig.
@@ -2977,11 +2976,10 @@ class EngineArgs:
     def get_batch_defaults(
         cls,
         world_size: int,
-    ) -> tuple[dict[UsageContext | None, int], dict[UsageContext | None, int]]:
-        from vllm.usage.usage_lib import UsageContext
+    ) -> tuple[dict[str | None, int], dict[str | None, int]]:
 
-        default_max_num_batched_tokens: dict[UsageContext | None, int]
-        default_max_num_seqs: dict[UsageContext | None, int]
+        default_max_num_batched_tokens: dict[str | None, int]
+        default_max_num_seqs: dict[str | None, int]
 
         # When no user override, set the default values based on the usage
         # context.
@@ -3010,12 +3008,12 @@ class EngineArgs:
         if device_memory >= 160 * GiB_bytes:
             # for GPUs like B200/B300 with >= 160GB memory, use the largest defaults
             default_max_num_batched_tokens = {
-                UsageContext.LLM_CLASS: 16384,
-                UsageContext.OPENAI_API_SERVER: 16384,
+                "llm_class": 16384,
+                "openai_api_server": 16384,
             }
             default_max_num_seqs = {
-                UsageContext.LLM_CLASS: 1024,
-                UsageContext.OPENAI_API_SERVER: 1024,
+                "llm_class": 1024,
+                "openai_api_server": 1024,
             }
         elif (
             device_memory >= 70 * GiB_bytes
@@ -3024,22 +3022,22 @@ class EngineArgs:
         ):
             # For GPUs like H100 and H200, use larger offline defaults.
             default_max_num_batched_tokens = {
-                UsageContext.LLM_CLASS: 16384,
-                UsageContext.OPENAI_API_SERVER: 8192,
+                "llm_class": 16384,
+                "openai_api_server": 8192,
             }
             default_max_num_seqs = {
-                UsageContext.LLM_CLASS: 1024,
-                UsageContext.OPENAI_API_SERVER: 1024,
+                "llm_class": 1024,
+                "openai_api_server": 1024,
             }
         else:
             # TODO(woosuk): Tune the default values for other hardware.
             default_max_num_batched_tokens = {
-                UsageContext.LLM_CLASS: 8192,
-                UsageContext.OPENAI_API_SERVER: 2048,
+                "llm_class": 8192,
+                "openai_api_server": 2048,
             }
             default_max_num_seqs = {
-                UsageContext.LLM_CLASS: 256,
-                UsageContext.OPENAI_API_SERVER: 256,
+                "llm_class": 256,
+                "openai_api_server": 256,
             }
 
         # tpu specific default values.
@@ -3048,29 +3046,29 @@ class EngineArgs:
 
             if chip_name == "V6E":
                 default_max_num_batched_tokens = {
-                    UsageContext.LLM_CLASS: 2048,
-                    UsageContext.OPENAI_API_SERVER: 1024,
+                    "llm_class": 2048,
+                    "openai_api_server": 1024,
                 }
             elif chip_name == "V5E":
                 default_max_num_batched_tokens = {
-                    UsageContext.LLM_CLASS: 1024,
-                    UsageContext.OPENAI_API_SERVER: 512,
+                    "llm_class": 1024,
+                    "openai_api_server": 512,
                 }
             elif chip_name == "V5P":
                 default_max_num_batched_tokens = {
-                    UsageContext.LLM_CLASS: 512,
-                    UsageContext.OPENAI_API_SERVER: 256,
+                    "llm_class": 512,
+                    "openai_api_server": 256,
                 }
 
         # cpu specific default values.
         if current_platform.is_cpu():
             default_max_num_batched_tokens = {
-                UsageContext.LLM_CLASS: 4096 * world_size,
-                UsageContext.OPENAI_API_SERVER: 2048 * world_size,
+                "llm_class": 4096 * world_size,
+                "openai_api_server": 2048 * world_size,
             }
             default_max_num_seqs = {
-                UsageContext.LLM_CLASS: 256 * world_size,
-                UsageContext.OPENAI_API_SERVER: 128 * world_size,
+                "llm_class": 256 * world_size,
+                "openai_api_server": 128 * world_size,
             }
 
         return default_max_num_batched_tokens, default_max_num_seqs
@@ -3187,7 +3185,7 @@ class EngineArgs:
 
     def _set_default_max_num_seqs_and_batched_tokens_args(
         self,
-        usage_context: UsageContext | None,
+        usage_context: str | None,
         model_config: ModelConfig,
         parallel_config: ParallelConfig,
     ):
@@ -3263,7 +3261,7 @@ class EngineArgs:
             logger.debug(
                 "Defaulting max_num_batched_tokens to %d for %s usage context.",
                 self.max_num_batched_tokens,
-                usage_context.value if usage_context else None,
+                usage_context if usage_context else None,
             )
 
         if orig_max_num_seqs is None:
@@ -3273,7 +3271,7 @@ class EngineArgs:
             logger.debug(
                 "Defaulting max_num_seqs to %d for %s usage context.",
                 self.max_num_seqs,
-                usage_context.value if usage_context else None,
+                usage_context if usage_context else None,
             )
 
 
