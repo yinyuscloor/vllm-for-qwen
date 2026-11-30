@@ -174,9 +174,6 @@ torch::stable::Tensor awq_dequantize(torch::stable::Tensor _kernel,
                                      int64_t split_k_iters, int64_t thx,
                                      int64_t thy);
 
-// DSV3 fused A GEMM: conditionally compiled so declaration and impl
-// registration are in the source file (dsv3_fused_a_gemm.cu)
-
 #endif
 
 // CPU tensor -> CUDA UVA view (shared CUDA/ROCm)
@@ -266,112 +263,6 @@ void fused_qk_norm_rope(torch::stable::Tensor& qkv, int64_t num_heads_q,
                         torch::stable::Tensor& position_ids,
                         int64_t forced_token_heads_per_warp);
 
-void fused_deepseek_v4_kv_rope_insert(
-    torch::stable::Tensor const& kv, torch::stable::Tensor& k_cache,
-    torch::stable::Tensor const& slot_mapping,
-    torch::stable::Tensor const& position_ids,
-    torch::stable::Tensor const& cos_sin_cache, int64_t cache_block_size,
-    std::optional<torch::stable::Tensor> fp8_scale, bool kv_mxfp8);
-
-torch::stable::Tensor fused_deepseek_v4_qnorm_rope_kv_rope_quant_insert(
-    torch::stable::Tensor const& q_in, torch::stable::Tensor const& kv,
-    torch::stable::Tensor& k_cache, torch::stable::Tensor const& slot_mapping,
-    torch::stable::Tensor const& position_ids,
-    torch::stable::Tensor const& cos_sin_cache, int64_t q_head_padded,
-    double eps, int64_t cache_block_size, bool apply_q_norm, bool kv_mxfp8,
-    bool apply_q_rope, bool is_q_interleaved);
-
-void fused_deepseek_v4_qnorm_rope_kv_rope_full_cache_bf16_insert(
-    torch::stable::Tensor& q, torch::stable::Tensor const& kv,
-    torch::stable::Tensor& k_cache, torch::stable::Tensor const& slot_mapping,
-    torch::stable::Tensor const& position_ids,
-    torch::stable::Tensor const& cos_sin_cache, double eps,
-    int64_t cache_block_size, bool apply_q_norm);
-
-void fused_kimi_k3_mla_key_concat_kv_cache_insert(
-    torch::stable::Tensor& q, torch::stable::Tensor const& k_nope,
-    torch::stable::Tensor const& k_pe, torch::stable::Tensor const& kv_c_normed,
-    torch::stable::Tensor& k_out, torch::stable::Tensor& k_cache,
-    torch::stable::Tensor const& slot_mapping, int64_t cache_block_size,
-    std::optional<torch::stable::Tensor> position_ids,
-    std::optional<torch::stable::Tensor> cos_sin_cache);
-
-void fused_kimi_k3_mla_key_concat_ds_mla_insert(
-    torch::stable::Tensor& q, torch::stable::Tensor const& k_nope,
-    torch::stable::Tensor const& k_pe, torch::stable::Tensor const& kv_c_normed,
-    torch::stable::Tensor& k_out, torch::stable::Tensor& k_cache,
-    torch::stable::Tensor const& slot_mapping, int64_t cache_block_size,
-    std::optional<torch::stable::Tensor> position_ids,
-    std::optional<torch::stable::Tensor> cos_sin_cache);
-
-void fused_kimi_k3_mla_kv_concat(torch::stable::Tensor const& k_nope,
-                                 torch::stable::Tensor const& k_pe,
-                                 torch::stable::Tensor& k_out);
-
-void fused_kimi_k3_mla_kv_concat_quant_fp8(torch::stable::Tensor const& k_nope,
-                                           torch::stable::Tensor const& k_pe,
-                                           torch::stable::Tensor const& v,
-                                           torch::stable::Tensor& k_fp8,
-                                           torch::stable::Tensor& v_fp8);
-
-void fused_kimi_k3_mla_qkv_quant_kv_cache_fp8_insert(
-    torch::stable::Tensor const& q, torch::stable::Tensor const& k_nope,
-    torch::stable::Tensor const& k_pe, torch::stable::Tensor const& kv_c_normed,
-    torch::stable::Tensor const& v, torch::stable::Tensor& q_fp8,
-    torch::stable::Tensor& k_fp8, torch::stable::Tensor& v_fp8,
-    torch::stable::Tensor& k_cache, torch::stable::Tensor const& slot_mapping,
-    torch::stable::Tensor const& q_scale_inv,
-    torch::stable::Tensor const& k_scale_inv,
-    torch::stable::Tensor const& v_scale_inv,
-    torch::stable::Tensor const& cache_scale_inv, int64_t cache_block_size,
-    std::optional<torch::stable::Tensor> position_ids,
-    std::optional<torch::stable::Tensor> cos_sin_cache);
-
-void fused_kimi_k3_mla_decode_q_concat_kv_cache_insert(
-    torch::stable::Tensor const& ql_nope, torch::stable::Tensor const& q_pe,
-    torch::stable::Tensor const& kv_c_normed, torch::stable::Tensor const& k_pe,
-    torch::stable::Tensor& mqa_q, torch::stable::Tensor& k_cache,
-    torch::stable::Tensor const& slot_mapping, int64_t cache_block_size,
-    std::optional<torch::stable::Tensor> position_ids,
-    std::optional<torch::stable::Tensor> cos_sin_cache);
-
-void fused_kimi_k3_mla_decode_q_concat_kv_cache_fp8_insert(
-    torch::stable::Tensor const& ql_nope, torch::stable::Tensor const& q_pe,
-    torch::stable::Tensor const& kv_c_normed, torch::stable::Tensor const& k_pe,
-    torch::stable::Tensor& mqa_q, torch::stable::Tensor& k_cache,
-    torch::stable::Tensor const& slot_mapping,
-    torch::stable::Tensor const& q_scale_inv,
-    torch::stable::Tensor const& cache_scale_inv, int64_t cache_block_size,
-    std::optional<torch::stable::Tensor> position_ids,
-    std::optional<torch::stable::Tensor> cos_sin_cache);
-
-void fused_kimi_k3_mla_decode_q_concat_ds_mla_insert(
-    torch::stable::Tensor const& ql_nope, torch::stable::Tensor const& q_pe,
-    torch::stable::Tensor const& kv_c_normed, torch::stable::Tensor const& k_pe,
-    torch::stable::Tensor& mqa_q, torch::stable::Tensor& k_cache,
-    torch::stable::Tensor const& slot_mapping, int64_t cache_block_size,
-    std::optional<torch::stable::Tensor> position_ids,
-    std::optional<torch::stable::Tensor> cos_sin_cache);
-
-void fused_deepseek_v4_qnorm_rope_kv_rope_full_cache_fp8_insert(
-    torch::stable::Tensor const& q, torch::stable::Tensor const& kv,
-    torch::stable::Tensor& q_fp8, torch::stable::Tensor& k_cache,
-    torch::stable::Tensor const& slot_mapping,
-    torch::stable::Tensor const& position_ids,
-    torch::stable::Tensor const& cos_sin_cache,
-    torch::stable::Tensor const& fp8_scale,
-    torch::stable::Tensor const& q_fp8_scale_inv, double eps,
-    int64_t cache_block_size, bool apply_q_norm);
-
-#ifndef USE_ROCM
-std::tuple<torch::stable::Tensor, torch::stable::Tensor>
-minimax_allreduce_rms_qk(torch::stable::Tensor qkv,
-                         torch::stable::Tensor const& norm_weight_q,
-                         torch::stable::Tensor const& norm_weight_k,
-                         torch::stable::Tensor workspace, int64_t const q_size,
-                         int64_t const kv_size, int64_t const rank,
-                         int64_t const nranks, double const eps);
-#endif
 
 #ifndef USE_ROCM
 namespace vllm {
@@ -389,51 +280,6 @@ void fused_qknorm_rope_cache(
     std::optional<torch::stable::Tensor> v_scale);
 }  // namespace vllm
 #endif
-
-void fused_muse_spark_qknorm_rope_kv_insert(
-    torch::stable::Tensor& qkv, torch::stable::Tensor const& positions,
-    int64_t num_heads, int64_t num_kv_heads, int64_t head_dim, double eps,
-    std::optional<torch::stable::Tensor> cos_sin_cache, int64_t rotary_dim,
-    std::optional<torch::stable::Tensor> slot_mapping,
-    std::optional<torch::stable::Tensor> kv_cache, int64_t block_size,
-    const std::string& kv_cache_dtype,
-    std::optional<torch::stable::Tensor> k_scale,
-    std::optional<torch::stable::Tensor> v_scale,
-    std::optional<torch::stable::Tensor> q_fp8_out,
-    std::optional<torch::stable::Tensor> q_scale);
-
-// Horizontally-fused MiniMax-M3 QK-norm + partial NeoX RoPE (+ optional KV /
-// index-cache insert). Dense layer: norm+RoPE only; sparse layer: also packs
-// the index branch and scatters k/v/index_k into their paged caches.
-void fused_minimax_m3_qknorm_rope_kv_insert(
-    torch::stable::Tensor& qkv, torch::stable::Tensor const& q_norm_weight,
-    torch::stable::Tensor const& k_norm_weight,
-    torch::stable::Tensor const& cos_sin_cache,
-    torch::stable::Tensor const& positions, int64_t num_heads,
-    int64_t num_kv_heads, int64_t rotary_dim, double eps,
-    std::optional<torch::stable::Tensor> index_q_norm_weight,
-    std::optional<torch::stable::Tensor> index_k_norm_weight,
-    int64_t num_index_heads, std::optional<torch::stable::Tensor> slot_mapping,
-    std::optional<torch::stable::Tensor> index_slot_mapping,
-    std::optional<torch::stable::Tensor> kv_cache,
-    std::optional<torch::stable::Tensor> index_cache, int64_t block_size,
-    std::optional<torch::stable::Tensor> q_out,
-    std::optional<torch::stable::Tensor> index_q_out,
-    const std::string& kv_cache_dtype, bool skip_index_branch,
-    std::optional<torch::stable::Tensor> q_fp8_out, double q_fp8_scale,
-    std::optional<torch::stable::Tensor> kv_k_scale,
-    std::optional<torch::stable::Tensor> kv_v_scale, bool write_qkv);
-
-void fused_minimax_m3_dspark_context_kv(
-    torch::stable::Tensor const& all_kv,
-    torch::stable::Tensor const& k_norm_weight,
-    torch::stable::Tensor const& cos_sin_cache,
-    torch::stable::Tensor const& positions,
-    torch::stable::Tensor const& slot_mapping, torch::stable::Tensor& kv_cache,
-    torch::stable::Tensor const& cache_offsets,
-    torch::stable::Tensor const& k_scale,
-    torch::stable::Tensor const& scale_offsets, int64_t rotary_dim, double eps,
-    const std::string& kv_cache_dtype);
 
 #ifdef VLLM_ENABLE_FUSED_KDA_DECODE
 void fused_kda_decode(
@@ -690,10 +536,6 @@ std::tuple<int64_t, torch::stable::Tensor> allocate_shared_buffer_and_handle(
 int64_t open_mem_handle(torch::stable::Tensor& mem_handle);
 void free_shared_buffer(int64_t buffer);
 
-void muse_spark_mul_tanh_soft_cap(torch::stable::Tensor& out,
-                                  torch::stable::Tensor& input,
-                                  double multiplier, double soft_cap_temp);
-
 // Activation kernels (shared CUDA/ROCm)
 void silu_and_mul(torch::stable::Tensor& out, torch::stable::Tensor& input);
 void silu_and_mul_clamp(torch::stable::Tensor& out,
@@ -816,52 +658,6 @@ void concat_and_cache_mla_grouped(
     std::optional<torch::stable::Tensor> kv_scales,
     const std::string& kv_cache_dtype);
 
-#ifndef USE_ROCM
-// HiSparse kernels use raw PTX in zero_row_warp; CUDA-only.
-void hisparse_resolve_residency(
-    torch::stable::Tensor const& host_cache, torch::stable::Tensor& hot_cache,
-    torch::stable::Tensor const& hot_block_table,
-    torch::stable::Tensor const& global_indices,
-    torch::stable::Tensor& hot_indices,
-    torch::stable::Tensor& device_global_indices,
-    torch::stable::Tensor& lru_slots,
-    std::optional<torch::stable::Tensor> const& request_state_indices,
-    int64_t region_stride, int64_t max_union_rows,
-    std::optional<torch::stable::Tensor> const& stats,
-    std::optional<torch::stable::Tensor> const& attention_indices,
-    int64_t attention_block_stride,
-    std::optional<torch::stable::Tensor> const& request_ids,
-    std::optional<torch::stable::Tensor> const& source_block_table,
-    int64_t source_block_size,
-    std::optional<torch::stable::Tensor> const& valid_counts,
-    std::optional<torch::stable::Tensor> const& swap_host_physical_rows,
-    std::optional<torch::stable::Tensor> const& swap_device_physical_rows,
-    std::optional<torch::stable::Tensor> const& swap_counts,
-    std::optional<torch::stable::Tensor> const& resident_block_table,
-    int64_t resident_block_size,
-    std::optional<torch::stable::Tensor> const& num_valid_rows);
-
-void hisparse_invalidate_written_slots(
-    torch::stable::Tensor const& device_global_indices_ptrs,
-    torch::stable::Tensor const& request_state_indices,
-    torch::stable::Tensor const& req_id_per_token,
-    torch::stable::Tensor const& written_slots, int64_t num_state_rows,
-    int64_t region_stride);
-
-void hisparse_gather_plan(torch::stable::Tensor const& host_cache,
-                          torch::stable::Tensor& hot_cache,
-                          torch::stable::Tensor const& global_indices,
-                          torch::stable::Tensor const& hot_indices,
-                          torch::stable::Tensor const& miss_mask);
-
-void hisparse_gather_compact(torch::stable::Tensor const& host_cache,
-                             torch::stable::Tensor& hot_cache,
-                             torch::stable::Tensor const& miss_global_indices,
-                             torch::stable::Tensor const& miss_hot_indices,
-                             torch::stable::Tensor const& miss_counts);
-
-#endif  // !USE_ROCM
-
 // NOTE: k_pe and kv_c order is flipped compared to concat_and_cache_mla
 void concat_and_cache_mla_rope_fused(
     torch::stable::Tensor& positions, torch::stable::Tensor& q_pe,
@@ -909,16 +705,6 @@ void cp_gather_and_upconvert_fp8_kv_cache(
     std::optional<torch::stable::Tensor> host_cache = std::nullopt,
     std::optional<torch::stable::Tensor> host_row_ids = std::nullopt,
     std::optional<torch::stable::Tensor> device_row_ids = std::nullopt);
-
-// Gather and upconvert an nvfp4_ds_mla KV cache to a BF16 workspace
-void cp_gather_and_upconvert_nvfp4_kv_cache(
-    torch::stable::Tensor const& src_cache,         // [NUM_BLOCKS, BLOCK_SIZE,
-                                                    // 352]
-    torch::stable::Tensor const& dst,               // [TOT_TOKENS, 576]
-    torch::stable::Tensor const& block_table,       // [BATCH, BLOCK_INDICES]
-    torch::stable::Tensor const& workspace_starts,  // [BATCH]
-    int64_t batch_size,
-    std::optional<torch::stable::Tensor> seq_starts = std::nullopt);
 
 // Indexer K quantization and cache function
 void indexer_k_quant_and_cache(

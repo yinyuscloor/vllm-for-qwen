@@ -448,7 +448,6 @@ if(VLLM_GPU_LANG STREQUAL "CUDA" OR VLLM_GPU_LANG STREQUAL "HIP")
     "csrc/cuda_view.cu"
     "csrc/cuda_utils_kernels.cu"
     "csrc/activation_kernels.cu"
-    "csrc/muse_spark_mul_tanh_soft_cap_kernel.cu"
     "csrc/ngram_embedding_kernels.cu"
     "csrc/vocab_parallel_embedding_kernels.cu"
     "csrc/quantization/activation_kernels.cu"
@@ -457,16 +456,7 @@ if(VLLM_GPU_LANG STREQUAL "CUDA" OR VLLM_GPU_LANG STREQUAL "HIP")
     "csrc/quantization/w8a8/fp8/per_token_group_quant.cu"
     "csrc/quantization/gptq/q_gemm.cu"
     "csrc/pos_encoding_kernels.cu"
-    # Fused MUSE-Spark qknorm/rope/kv-insert is instantiated one unit per
-    # head_dim: with the whole op in one unit it is one of the longest compiles
-    # of a 9-arch build. _api keeps the public entry point and forwards on
-    # head_dim.
-    "csrc/fused_muse_spark_qknorm_rope_kv_insert_api.cu"
-    "csrc/fused_muse_spark_qknorm_rope_kv_insert_hd64.cu"
-    "csrc/fused_muse_spark_qknorm_rope_kv_insert_hd128.cu"
-    "csrc/fused_muse_spark_qknorm_rope_kv_insert_hd256.cu"
     "csrc/fused_qknorm_rope_kernel.cu"
-    "csrc/fused_minimax_m3_qknorm_rope_kv_insert_kernel.cu"
     "csrc/layernorm_kernels.cu"
     "csrc/layernorm_quant_kernels.cu"
     "csrc/quantization/fused_kernels/fused_layernorm_dynamic_per_token_quant.cu"
@@ -480,9 +470,7 @@ if(VLLM_GPU_LANG STREQUAL "CUDA" OR VLLM_GPU_LANG STREQUAL "HIP")
     "csrc/cache_kernels_fused.cu"
     "csrc/custom_all_gather_reduce_scatter.cu"
     "csrc/custom_all_gather_reduce_scatter_ops.cpp"
-    "csrc/custom_all_reduce.cu"
-    "csrc/fused_deepseek_v4_qnorm_rope_kv_insert_kernel.cu"
-    "csrc/fused_kimi_k3_mla_key_concat_kv_cache_kernel.cu")
+    "csrc/custom_all_reduce.cu")
 
   if(VLLM_GPU_LANG STREQUAL "CUDA")
     list(APPEND VLLM_STABLE_EXT_SRC
@@ -519,7 +507,6 @@ if(VLLM_GPU_LANG STREQUAL "CUDA" OR VLLM_GPU_LANG STREQUAL "HIP")
 
   if(VLLM_GPU_LANG STREQUAL "CUDA")
     list(APPEND VLLM_STABLE_EXT_SRC
-      "csrc/hisparse_kernels.cu"
       "csrc/attention/dcp_utils/dcp_direct_a2a_lse_reduce.cu"
       "csrc/attention/dcp_utils/dcp_direct_kv_gather.cu"
       "csrc/attention/dcp_utils/dcp_direct_q_gather.cu")
@@ -560,8 +547,7 @@ if(VLLM_GPU_LANG STREQUAL "CUDA" OR VLLM_GPU_LANG STREQUAL "HIP")
       "csrc/quantization/w8a8/cutlass/scaled_mm_entry.cu"
       "csrc/quantization/fp4/nvfp4_quant_entry.cu"
       "csrc/quantization/fp4/nvfp4_scaled_mm_entry.cu"
-      "csrc/quantization/awq/gemm_kernels.cu"
-      "csrc/minimax_reduce_rms_kernel.cu")
+      "csrc/quantization/awq/gemm_kernels.cu")
 
     #
     # Machete kernels
@@ -772,24 +758,6 @@ if(VLLM_GPU_LANG STREQUAL "CUDA" OR VLLM_GPU_LANG STREQUAL "HIP")
                      " in CUDA target architectures")
     endif()
 
-  # DeepSeek V3 fused A GEMM kernel (requires SM 9.0+, Hopper and later)
-  if(${CMAKE_CUDA_COMPILER_VERSION} VERSION_GREATER_EQUAL 13.0)
-    cuda_archs_loose_intersection(DSV3_FUSED_A_GEMM_ARCHS "9.0a;10.0f;10.7f;11.0f;12.0f" "${CUDA_ARCHS}")
-  else()
-    cuda_archs_loose_intersection(DSV3_FUSED_A_GEMM_ARCHS "9.0a;10.0a;10.1a;10.3a;12.0a;12.1a" "${CUDA_ARCHS}")
-  endif()
-  if(${CMAKE_CUDA_COMPILER_VERSION} VERSION_GREATER_EQUAL 12.0 AND DSV3_FUSED_A_GEMM_ARCHS)
-    set(DSV3_FUSED_A_GEMM_SRCS "csrc/dsv3_fused_a_gemm.cu")
-    set_gencode_flags_for_srcs(
-      SRCS "${DSV3_FUSED_A_GEMM_SRCS}"
-      CUDA_ARCHS "${DSV3_FUSED_A_GEMM_ARCHS}")
-    list(APPEND VLLM_STABLE_EXT_SRC "${DSV3_FUSED_A_GEMM_SRCS}")
-    message(STATUS "Building dsv3_fused_a_gemm for archs: ${DSV3_FUSED_A_GEMM_ARCHS}")
-  else()
-    message(STATUS "Not building dsv3_fused_a_gemm as no compatible archs found "
-                   "in CUDA target architectures.")
-  endif()
-
   # FP32 router GEMM (H=3072, E=256, M<=32). Requires SM90+ and CUDA >= 12.0.
   cuda_archs_sm90plus(FP32_ROUTER_GEMM_ARCHS "${CUDA_ARCHS}")
   if(${CMAKE_CUDA_COMPILER_VERSION} VERSION_GREATER_EQUAL 12.0 AND FP32_ROUTER_GEMM_ARCHS)
@@ -804,20 +772,6 @@ if(VLLM_GPU_LANG STREQUAL "CUDA" OR VLLM_GPU_LANG STREQUAL "HIP")
   else()
     message(STATUS "Not building fp32_router_gemm as no compatible archs found "
                    "(requires SM90+ and CUDA >= 12.0).")
-  endif()
-
-  # HY V4 iHC boundary (mma.sync BF16). Requires SM90+.
-  cuda_archs_sm90plus(HY_V4_IHC_ARCHS "${CUDA_ARCHS}")
-  if(HY_V4_IHC_ARCHS)
-    set(HY_V4_IHC_SRCS "csrc/hy_v4_ihc_kernels.cu")
-    set_gencode_flags_for_srcs(
-      SRCS "${HY_V4_IHC_SRCS}"
-      CUDA_ARCHS "${HY_V4_IHC_ARCHS}")
-    list(APPEND VLLM_STABLE_EXT_SRC "${HY_V4_IHC_SRCS}")
-    message(STATUS "Building hy_v4_ihc_boundary for archs: ${HY_V4_IHC_ARCHS}")
-  else()
-    message(STATUS "Not building hy_v4_ihc_boundary as no compatible archs "
-                   "found (requires SM90+).")
   endif()
 
   #
@@ -1071,8 +1025,7 @@ if(VLLM_GPU_LANG STREQUAL "CUDA" OR VLLM_GPU_LANG STREQUAL "HIP")
       "csrc/quantization/fp4/nvfp4_blockwise_moe_kernel.cu"
       "csrc/quantization/fp4/mxfp4_experts_quant.cu"
       "csrc/quantization/fp4/mxfp4_blockwise_moe_kernel.cu"
-      "csrc/nvfp4_kv_cache_kernels.cu"
-      "csrc/nvfp4_ds_mla_cache_kernels.cu")
+      "csrc/nvfp4_kv_cache_kernels.cu")
     if(NOT ${CMAKE_CUDA_COMPILER_VERSION} VERSION_GREATER_EQUAL 12.9)
       message(STATUS
         "Building mxfp4_experts_quant unsupported stubs because CUDA compiler version is not >= 12.9 (found ${CMAKE_CUDA_COMPILER_VERSION}).")
@@ -1459,19 +1412,6 @@ endif()
 set_gencode_flags_for_srcs(
   SRCS "${VLLM_MOE_EXT_SRC}"
   CUDA_ARCHS "${CUDA_ARCHS}")
-
-if(VLLM_GPU_LANG STREQUAL "CUDA")
-  set(MUSE_SPARK_ROUTING_ARCHS "${CUDA_ARCHS}")
-  if(CMAKE_CUDA_COMPILER_VERSION VERSION_GREATER_EQUAL 13.0)
-    # Native FP32 warp-max reduction requires the Blackwell family target.
-    list(TRANSFORM MUSE_SPARK_ROUTING_ARCHS
-      REPLACE "^10[.]0([+]PTX)?$" "10.0f")
-  endif()
-  set_gencode_flags_for_srcs(
-    SRCS "csrc/moe/muse_spark_routing.cu"
-    CUDA_ARCHS "${MUSE_SPARK_ROUTING_ARCHS}")
-  list(APPEND VLLM_MOE_EXT_SRC "csrc/moe/muse_spark_routing.cu")
-endif()
 
 if(VLLM_GPU_LANG STREQUAL "CUDA")
   set(VLLM_MOE_WNA16_SRC

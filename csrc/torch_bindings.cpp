@@ -326,24 +326,10 @@ STABLE_TORCH_LIBRARY_FRAGMENT(_C, ops) {
       "awq_dequantize(Tensor _kernel, Tensor _scaling_factors, "
       "Tensor _zeros, SymInt split_k_iters, int thx, int thy) -> Tensor");
 
-  // DeepSeek V3 fused A GEMM (SM 9.0+, bf16 only, 1-16 tokens).
-  // conditionally compiled so impl registration is in source file
-  ops.def(
-      "dsv3_fused_a_gemm(Tensor! output, Tensor mat_a, Tensor mat_b, "
-      "bool enable_pdl=False) -> ()");
-
   // BF16/FP32 x FP32 -> FP32 router GEMM for H=3072, E=256, M<=32 (SM90+).
   // conditionally compiled so impl registration is in source file
   ops.def("fp32_router_gemm(Tensor! output, Tensor mat_a, Tensor mat_b) -> ()");
 
-  // HY V4 iHC boundary: optional post step, pre and RMSNorm (SM90+).
-  // conditionally compiled so impl registration is in source file
-  ops.def(
-      "hy_v4_ihc_boundary(Tensor residual, Tensor? x, Tensor? post, "
-      "Tensor weight, Tensor hc_scale, Tensor hc_base, Tensor? norm_weight, "
-      "float magnitude, float hc_eps, float rms_eps, float variance_eps, "
-      "bool round_before_norm, bool fp8_out=False) -> "
-      "(Tensor, Tensor, Tensor, Tensor, Tensor)");
 #endif
 
   // Merge attn states
@@ -433,98 +419,6 @@ STABLE_TORCH_LIBRARY_FRAGMENT(_C, ops) {
       "bool is_neox, Tensor position_ids, "
       "int forced_token_heads_per_warp=-1) -> ()");
 
-  // q_head_padded is the padded Q head count of the returned tensor, or 0 to
-  // do the KV insert alone and return an empty tensor.  The Q knobs are
-  // independent: apply_q_norm and apply_q_rope each drop that step for Q
-  // alone (KV is always rotated), and is_q_interleaved reads and writes Q in
-  // FlashMLA's mega-attention chunk-interleaved layout, which moves the
-  // padding heads to the tail of every head-dim chunk.
-  ops.def(
-      "fused_deepseek_v4_kv_rope_insert("
-      "Tensor kv, Tensor! k_cache, Tensor slot_mapping, Tensor position_ids, "
-      "Tensor cos_sin_cache, int cache_block_size, Tensor? fp8_scale=None, "
-      "bool kv_mxfp8=False) -> "
-      "()");
-  ops.def(
-      "fused_deepseek_v4_qnorm_rope_kv_rope_quant_insert("
-      "Tensor q_in, Tensor kv, Tensor! k_cache, "
-      "Tensor slot_mapping, Tensor position_ids, Tensor cos_sin_cache, "
-      "int q_head_padded, float eps, int cache_block_size, "
-      "bool apply_q_norm=True, bool kv_mxfp8=False, bool apply_q_rope=True, "
-      "bool is_q_interleaved=False) -> Tensor");
-
-  // FlashInfer V4 full-cache variants: write Q in place (bf16) or to a separate
-  // FP8 tensor, and KV into a contiguous 512-wide token-strided cache.
-  ops.def(
-      "fused_deepseek_v4_qnorm_rope_kv_rope_full_cache_bf16_insert("
-      "Tensor! q, Tensor kv, Tensor! k_cache, Tensor slot_mapping, "
-      "Tensor position_ids, Tensor cos_sin_cache, float eps, "
-      "int cache_block_size, bool apply_q_norm=True) -> ()");
-  ops.def(
-      "fused_deepseek_v4_qnorm_rope_kv_rope_full_cache_fp8_insert("
-      "Tensor q, Tensor kv, Tensor! q_fp8, Tensor! k_cache, "
-      "Tensor slot_mapping, Tensor position_ids, Tensor cos_sin_cache, "
-      "Tensor fp8_scale, Tensor q_fp8_scale_inv, float eps, "
-      "int cache_block_size, bool apply_q_norm=True) -> ()");
-
-  // Kimi-K3 MLA epilogues: optional RoPE followed by concat/cache insertion.
-  ops.def(
-      "fused_kimi_k3_mla_key_concat_kv_cache_insert("
-      "Tensor! q, Tensor k_nope, Tensor k_pe, Tensor kv_c_normed, "
-      "Tensor! k_out, Tensor! k_cache, Tensor slot_mapping, "
-      "int cache_block_size, Tensor? position_ids=None, "
-      "Tensor? cos_sin_cache=None) -> ()");
-  ops.def(
-      "fused_kimi_k3_mla_key_concat_ds_mla_insert("
-      "Tensor! q, Tensor k_nope, Tensor k_pe, Tensor kv_c_normed, "
-      "Tensor! k_out, Tensor! k_cache, Tensor slot_mapping, "
-      "int cache_block_size, Tensor? position_ids=None, "
-      "Tensor? cos_sin_cache=None) -> ()");
-  ops.def(
-      "fused_kimi_k3_mla_kv_concat(Tensor k_nope, Tensor k_pe, Tensor! k_out) "
-      "-> ()");
-  ops.def(
-      "fused_kimi_k3_mla_kv_concat_quant_fp8("
-      "Tensor k_nope, Tensor k_pe, Tensor v, Tensor! k_fp8, Tensor! v_fp8) "
-      "-> ()");
-  ops.def(
-      "fused_kimi_k3_mla_qkv_quant_kv_cache_fp8_insert("
-      "Tensor q, Tensor k_nope, Tensor k_pe, Tensor kv_c_normed, Tensor v, "
-      "Tensor! q_fp8, Tensor! k_fp8, Tensor! v_fp8, Tensor! k_cache, "
-      "Tensor slot_mapping, Tensor q_scale_inv, Tensor k_scale_inv, "
-      "Tensor v_scale_inv, Tensor cache_scale_inv, int cache_block_size, "
-      "Tensor? position_ids=None, Tensor? cos_sin_cache=None) -> ()");
-
-  // Kimi-K3 MLA decode epilogue: concat mqa_q = [ql_nope | q_pe] and insert the
-  // latent [kv_c_normed | k_pe] into the paged cache (bf16 / fp8 / fp8_ds_mla).
-  ops.def(
-      "fused_kimi_k3_mla_decode_q_concat_kv_cache_insert("
-      "Tensor ql_nope, Tensor q_pe, Tensor kv_c_normed, Tensor k_pe, "
-      "Tensor! mqa_q, Tensor! k_cache, Tensor slot_mapping, "
-      "int cache_block_size, Tensor? position_ids=None, "
-      "Tensor? cos_sin_cache=None) -> ()");
-  ops.def(
-      "fused_kimi_k3_mla_decode_q_concat_kv_cache_fp8_insert("
-      "Tensor ql_nope, Tensor q_pe, Tensor kv_c_normed, Tensor k_pe, "
-      "Tensor! mqa_q, Tensor! k_cache, Tensor slot_mapping, "
-      "Tensor q_scale_inv, Tensor cache_scale_inv, int cache_block_size, "
-      "Tensor? position_ids=None, Tensor? cos_sin_cache=None) -> ()");
-  ops.def(
-      "fused_kimi_k3_mla_decode_q_concat_ds_mla_insert("
-      "Tensor ql_nope, Tensor q_pe, Tensor kv_c_normed, Tensor k_pe, "
-      "Tensor! mqa_q, Tensor! k_cache, Tensor slot_mapping, "
-      "int cache_block_size, Tensor? position_ids=None, "
-      "Tensor? cos_sin_cache=None) -> ()");
-
-#ifndef USE_ROCM
-  ops.def(
-      "minimax_allreduce_rms_qk("
-      "Tensor qkv, Tensor norm_weight_q, Tensor norm_weight_k, "
-      "Tensor workspace, int q_size, int kv_size, int rank, int nranks, "
-      "float eps) -> (Tensor, Tensor)");
-#endif
-
-#ifndef USE_ROCM
   ops.def(
       "fused_qknorm_rope_cache("
       "Tensor! q_out, Tensor! k_out, Tensor! v_out, Tensor qkv, "
@@ -534,41 +428,6 @@ STABLE_TORCH_LIBRARY_FRAGMENT(_C, ops) {
       "int rotary_pairs, float epsilon, float norm_weight_bias, "
       "str kv_cache_dtype=\"auto\", float q_scale=1.0, "
       "Tensor? k_scale=None, Tensor? v_scale=None) -> ()");
-#endif
-
-  ops.def(
-      "fused_muse_spark_qknorm_rope_kv_insert("
-      "Tensor! qkv, Tensor positions, int num_heads, int num_kv_heads, "
-      "int head_dim, float eps, Tensor? cos_sin_cache, int rotary_dim, "
-      "Tensor? slot_mapping, Tensor!? kv_cache, int block_size, "
-      "str kv_cache_dtype, Tensor? k_scale=None, Tensor? v_scale=None, "
-      "Tensor!? q_fp8_out=None, Tensor? q_scale=None) "
-      "-> ()");
-
-  // Horizontally-fused MiniMax-M3 QK-norm + partial NeoX RoPE + KV-insert.
-  ops.def(
-      "fused_minimax_m3_qknorm_rope_kv_insert("
-      "Tensor! qkv, Tensor q_norm_weight, Tensor k_norm_weight, "
-      "Tensor cos_sin_cache, Tensor positions, int num_heads, "
-      "int num_kv_heads, int rotary_dim, float eps, "
-      "Tensor? index_q_norm_weight, Tensor? index_k_norm_weight, "
-      "int num_index_heads, "
-      "Tensor? slot_mapping, Tensor? index_slot_mapping, "
-      "Tensor!? kv_cache, Tensor!? index_cache, "
-      "int block_size, Tensor!? q_out, Tensor!? index_q_out, "
-      "str kv_cache_dtype, bool skip_index_branch=False, "
-      "Tensor!? q_fp8_out=None, float q_fp8_scale=1.0, "
-      "Tensor? kv_k_scale=None, Tensor? kv_v_scale=None, "
-      "bool write_qkv=True) -> ()");
-
-  // MiniMax-M3 DSpark draft: Gemma k-norm + partial NeoX RoPE + K/V cache
-  // insert for every draft layer's context K/V in one launch.
-  ops.def(
-      "fused_minimax_m3_dspark_context_kv("
-      "Tensor all_kv, Tensor k_norm_weight, Tensor cos_sin_cache, "
-      "Tensor positions, Tensor slot_mapping, Tensor! kv_cache, "
-      "Tensor cache_offsets, Tensor k_scale, Tensor scale_offsets, "
-      "int rotary_dim, float eps, str kv_cache_dtype) -> ()");
 
 #ifdef VLLM_ENABLE_FUSED_KDA_DECODE
   ops.def(
@@ -710,10 +569,6 @@ STABLE_TORCH_LIBRARY_FRAGMENT(_C, ops) {
       "persistent_masked_m_silu_mul_quant(Tensor input, Tensor counts, Tensor! "
       "y_q, Tensor! y_s, bool use_ue8m0, float? clamp_limit=None) -> ()");
   ops.def("weak_ref_tensor(Tensor input) -> Tensor");
-
-  ops.def(
-      "muse_spark_mul_tanh_soft_cap(Tensor! out, Tensor input, "
-      "float multiplier, float soft_cap_temp) -> ()");
 
   // Activation function used in SwiGLU.
   ops.def("silu_and_mul(Tensor! result, Tensor input) -> ()");
@@ -908,8 +763,6 @@ STABLE_TORCH_LIBRARY_IMPL(_C, CUDA, ops) {
   ops.impl("awq_gemm", TORCH_BOX(&awq_gemm));
   ops.impl("awq_dequantize", TORCH_BOX(&awq_dequantize));
 
-  // DSV3 fused A GEMM: conditionally compiled so impl registration is in
-  // source file (dsv3_fused_a_gemm.cu)
 #endif
 
   ops.impl("merge_attn_states", TORCH_BOX(&merge_attn_states));
@@ -934,43 +787,10 @@ STABLE_TORCH_LIBRARY_IMPL(_C, CUDA, ops) {
   ops.impl("rotary_embedding", TORCH_BOX(&rotary_embedding));
   ops.impl("rotary_embedding_out", TORCH_BOX(&rotary_embedding_out));
   ops.impl("fused_qk_norm_rope", TORCH_BOX(&fused_qk_norm_rope));
-  ops.impl("fused_deepseek_v4_kv_rope_insert",
-           TORCH_BOX(&fused_deepseek_v4_kv_rope_insert));
-  ops.impl("fused_deepseek_v4_qnorm_rope_kv_rope_quant_insert",
-           TORCH_BOX(&fused_deepseek_v4_qnorm_rope_kv_rope_quant_insert));
-  ops.impl(
-      "fused_deepseek_v4_qnorm_rope_kv_rope_full_cache_bf16_insert",
-      TORCH_BOX(&fused_deepseek_v4_qnorm_rope_kv_rope_full_cache_bf16_insert));
-  ops.impl(
-      "fused_deepseek_v4_qnorm_rope_kv_rope_full_cache_fp8_insert",
-      TORCH_BOX(&fused_deepseek_v4_qnorm_rope_kv_rope_full_cache_fp8_insert));
-  ops.impl("fused_kimi_k3_mla_key_concat_kv_cache_insert",
-           TORCH_BOX(&fused_kimi_k3_mla_key_concat_kv_cache_insert));
-  ops.impl("fused_kimi_k3_mla_key_concat_ds_mla_insert",
-           TORCH_BOX(&fused_kimi_k3_mla_key_concat_ds_mla_insert));
-  ops.impl("fused_kimi_k3_mla_kv_concat",
-           TORCH_BOX(&fused_kimi_k3_mla_kv_concat));
-  ops.impl("fused_kimi_k3_mla_kv_concat_quant_fp8",
-           TORCH_BOX(&fused_kimi_k3_mla_kv_concat_quant_fp8));
-  ops.impl("fused_kimi_k3_mla_qkv_quant_kv_cache_fp8_insert",
-           TORCH_BOX(&fused_kimi_k3_mla_qkv_quant_kv_cache_fp8_insert));
-  ops.impl("fused_kimi_k3_mla_decode_q_concat_kv_cache_insert",
-           TORCH_BOX(&fused_kimi_k3_mla_decode_q_concat_kv_cache_insert));
-  ops.impl("fused_kimi_k3_mla_decode_q_concat_kv_cache_fp8_insert",
-           TORCH_BOX(&fused_kimi_k3_mla_decode_q_concat_kv_cache_fp8_insert));
-  ops.impl("fused_kimi_k3_mla_decode_q_concat_ds_mla_insert",
-           TORCH_BOX(&fused_kimi_k3_mla_decode_q_concat_ds_mla_insert));
 #ifndef USE_ROCM
-  ops.impl("minimax_allreduce_rms_qk", TORCH_BOX(&minimax_allreduce_rms_qk));
   ops.impl("fused_qknorm_rope_cache",
            TORCH_BOX(&vllm::fused_qknorm_rope_cache));
 #endif
-  ops.impl("fused_muse_spark_qknorm_rope_kv_insert",
-           TORCH_BOX(&fused_muse_spark_qknorm_rope_kv_insert));
-  ops.impl("fused_minimax_m3_qknorm_rope_kv_insert",
-           TORCH_BOX(&fused_minimax_m3_qknorm_rope_kv_insert));
-  ops.impl("fused_minimax_m3_dspark_context_kv",
-           TORCH_BOX(&fused_minimax_m3_dspark_context_kv));
 #ifdef VLLM_ENABLE_FUSED_KDA_DECODE
   ops.impl("fused_kda_decode", TORCH_BOX(&fused_kda_decode));
 #endif
@@ -1017,8 +837,6 @@ STABLE_TORCH_LIBRARY_IMPL(_C, CUDA, ops) {
            TORCH_BOX(&persistent_masked_m_silu_mul_quant));
   ops.impl("weak_ref_tensor", TORCH_BOX(&weak_ref_tensor));
   ops.impl("silu_and_mul_quant", TORCH_BOX(&silu_and_mul_quant));
-  ops.impl("muse_spark_mul_tanh_soft_cap",
-           TORCH_BOX(&muse_spark_mul_tanh_soft_cap));
   ops.impl("silu_and_mul", TORCH_BOX(&silu_and_mul));
   ops.impl("mul_and_silu", TORCH_BOX(&mul_and_silu));
   ops.impl("gelu_and_mul", TORCH_BOX(&gelu_and_mul));
@@ -1141,56 +959,6 @@ STABLE_TORCH_LIBRARY_FRAGMENT(_C_cache_ops, ops) {
       "                             Tensor? kv_scales=None,"
       "                             str kv_cache_dtype='auto') -> ()");
 
-#ifndef USE_ROCM
-  ops.def(
-      "hisparse_resolve_residency(Tensor host_cache,"
-      "                 Tensor! hot_cache,"
-      "                 Tensor hot_block_table,"
-      "                 Tensor global_indices,"
-      "                 Tensor! hot_indices,"
-      "                 Tensor! device_global_indices,"
-      "                 Tensor! lru_slots,"
-      "                 Tensor? request_state_indices,"
-      "                 int region_stride,"
-      "                 int max_union_rows,"
-      "                 Tensor(a!)? stats=None,"
-      "                 Tensor(b!)? attention_indices=None,"
-      "                 int attention_block_stride=0,"
-      "                 Tensor? request_ids=None,"
-      "                 Tensor? source_block_table=None,"
-      "                 int source_block_size=0,"
-      "                 Tensor(c!)? valid_counts=None,"
-      "                 Tensor(d!)? swap_host_physical_rows=None,"
-      "                 Tensor(e!)? swap_device_physical_rows=None,"
-      "                 Tensor(f!)? swap_counts=None,"
-      "                 Tensor? resident_block_table=None,"
-      "                 int resident_block_size=0,"
-      "                 Tensor? num_valid_rows=None) -> ()");
-
-  ops.def(
-      "hisparse_invalidate_written_slots(Tensor device_global_indices_ptrs,"
-      "                                   Tensor request_state_indices,"
-      "                                   Tensor req_id_per_token,"
-      "                                   Tensor written_slots,"
-      "                                   int num_state_rows,"
-      "                                   int region_stride) -> ()");
-
-  ops.def(
-      "hisparse_gather_plan(Tensor host_cache,"
-      "                     Tensor! hot_cache,"
-      "                     Tensor global_indices,"
-      "                     Tensor hot_indices,"
-      "                     Tensor miss_mask) -> ()");
-
-  ops.def(
-      "hisparse_gather_compact(Tensor host_cache,"
-      "                        Tensor! hot_cache,"
-      "                        Tensor miss_global_indices,"
-      "                        Tensor miss_hot_indices,"
-      "                        Tensor miss_counts) -> ()");
-
-#endif  // !USE_ROCM
-
   // Rotate Q and K, then write to kv cache for MLA
   ops.def(
       "concat_and_cache_mla_rope_fused("
@@ -1229,11 +997,6 @@ STABLE_TORCH_LIBRARY_FRAGMENT(_C_cache_ops, ops) {
       "Tensor block_table, Tensor workspace_starts, int batch_size, Tensor? "
       "seq_starts, Tensor? host_cache=None, Tensor? host_row_ids=None, Tensor? "
       "device_row_ids=None) -> ()");
-
-  ops.def(
-      "cp_gather_and_upconvert_nvfp4_kv_cache(Tensor src_cache, Tensor! dst, "
-      "Tensor block_table, Tensor workspace_starts, int batch_size, Tensor? "
-      "seq_starts=None) -> ()");
 
   ops.def(
       "indexer_k_quant_and_cache(Tensor k, Tensor! kv_cache, Tensor "
@@ -1298,14 +1061,6 @@ STABLE_TORCH_LIBRARY_IMPL(_C_cache_ops, CUDA, ops) {
   ops.impl("concat_and_cache_mla_grouped",
            TORCH_BOX(&concat_and_cache_mla_grouped));
 
-#ifndef USE_ROCM
-  ops.impl("hisparse_resolve_residency",
-           TORCH_BOX(&hisparse_resolve_residency));
-  ops.impl("hisparse_invalidate_written_slots",
-           TORCH_BOX(&hisparse_invalidate_written_slots));
-  ops.impl("hisparse_gather_plan", TORCH_BOX(&hisparse_gather_plan));
-  ops.impl("hisparse_gather_compact", TORCH_BOX(&hisparse_gather_compact));
-#endif  // !USE_ROCM
   ops.impl("concat_and_cache_mla_rope_fused",
            TORCH_BOX(&concat_and_cache_mla_rope_fused));
   ops.impl("convert_fp8", TORCH_BOX(&convert_fp8));
@@ -1314,8 +1069,6 @@ STABLE_TORCH_LIBRARY_IMPL(_C_cache_ops, CUDA, ops) {
   ops.impl("cp_gather_cache", TORCH_BOX(&cp_gather_cache));
   ops.impl("cp_gather_and_upconvert_fp8_kv_cache",
            TORCH_BOX(&cp_gather_and_upconvert_fp8_kv_cache));
-  ops.impl("cp_gather_and_upconvert_nvfp4_kv_cache",
-           TORCH_BOX(&cp_gather_and_upconvert_nvfp4_kv_cache));
   ops.impl("indexer_k_quant_and_cache", TORCH_BOX(&indexer_k_quant_and_cache));
   ops.impl("concat_mla_q", TORCH_BOX(&concat_mla_q));
   ops.impl("cp_gather_indexer_k_quant_cache",
