@@ -85,13 +85,16 @@
 
 分三步执行：**r3a** 纯 Python 平台代码；**r3b** csrc 精简（构建硬耦合，绑定/头文件/CMake 三处一起改）；**r3c** attention 后端精简（可选）。
 
-### L3 — 整体不构建的组件
+### L3 — 整体不构建的组件（✅ 已全部完成）
 
-| 目标                                                                                           | 说明                                                                                     | 状态   |
-| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------ |
-| `rust/`（9.9M）                                                                              | 实验性 Rust 前端；只用 Python 前端（`vllm serve`），构建流程中跳过即可，目录保留不编译 | ⬜ r4a |
-| `vllm/v1/kv_offload/`、`vllm/distributed/kv_transfer/` 的各 connector（mooncake、nixl 等） | 不做 PD 分离/KV 传输时可裁，但注意 import 链                                             | ⬜ r4b |
-| `vllm/benchmarks/`、`vllm/profiler/`、`vllm/tracing/`、`vllm/usage/`                   | 非核心路径，可按需裁                                                                     | ⬜ r4c |
+| 目标 | 说明 | 状态 |
+| --- | --- | --- |
+| `rust/`（9.9M） | 已删除整个目录及构建链路（setup.py、pyproject.toml、Dockerfile、MANIFEST.in、tools/build_rust.* 同步清理） | ✅ r4a |
+| `vllm/distributed/kv_transfer/` 第三方重型 connector（nixl、mooncake、moriio、umbp、hf3fs、lmcache、flexkv、offloading_connector、hisparse） | 已删除（62 文件/36024 行）；`offloading/`、`mooncake_store/` 因被 kv_offload 和 artifact_store 依赖而保留；`vllm/v1/kv_offload/`、`simple_kv_offload/` 框架保留 | ✅ r4b |
+| `vllm/benchmarks/` | 已删除，含 `vllm bench` 子命令（cli/benchmark + cli/main.py 注册） | ✅ r4c-1 |
+| `vllm/usage/` | 已删除用量上报模块；`report_usage_stats` 改为空操作，各入口 `UsageContext` 枚举键替换为字符串键（行为不变） | ✅ r4c-2 |
+| `vllm/profiler/` | 已删除；`profile()` 显式报 NotImplementedError，其余 profile 路径空转 | ✅ r4c-3 |
+| `vllm/tracing/` | **保留**（22 处引用，深耦合） | 保留 |
 
 ---
 
@@ -114,8 +117,16 @@
 | r3b       | L2 `csrc/` 定制 kernel + `csrc/rocm`、`csrc/cpu` 删除 + 同步 `torch_bindings.cpp`/`ops.h`/`CMakeLists.txt`（slim 镜像复用预编译 .so，未做完整源码编译验证，正式部署前需一次完整构建） | ✅ 已完成 |
 | r3c       | L2（可选）attention 后端精简                                                                                                 | ✅ 已完成 |
 | r4a       | L3 `rust/` 前端：已删除整个目录及构建链路（setup.py/pyproject/Dockerfile/MANIFEST/tools 同步清理）        | ✅ 已完成 |
-| r4b       | L3 KV connector / kv_offload 裁剪                                                                                            | ⬜        |
-| r4c       | L3 `vllm/benchmarks/`、`profiler/`、`tracing/`、`usage/` 裁剪                                                        | ⬜        |
+| r4b       | L3 KV connector 保守裁剪（删除第三方重型实现，框架保留）                                                            | ✅ 已完成 |
+| r4c-1     | L3 删除 `vllm/benchmarks/` 及 `vllm bench` 子命令                                                                    | ✅ 已完成 |
+| r4c-2     | L3 删除 `vllm/usage/` 用量上报模块并清理各入口引用                                                                   | ✅ 已完成 |
+| r4c-3     | L3 删除 `vllm/profiler/` 并清理引擎侧引用                                                                              | ✅ 已完成 |
+
+**全部轮次已完成**：L0（资产）→ L1（模型与解析链）→ L2（平台与后端）→ L3（组件）全部精简并验证通过。后续事项：
+
+1. **完整源码构建验证**：r3b 的 csrc 删除未经过完整编译验证（slim 镜像复用预编译 .so），正式部署前务必在 GPU 机器做一次完整源码构建。
+2. 可选清理：CMakeLists 中 HIP-only 死分支（对已删 `csrc/rocm/` 的引用）、运行时 Rust frontend 遗留环境变量。
+3. 正式部署镜像优化：去重复层（备份/替换产生的约 2.4GB 增量）或改为 overlay 方式。
 
 ---
 
