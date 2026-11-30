@@ -113,7 +113,7 @@
 | r3a       | L2 平台 Python 代码精简（`platforms/` 非 CUDA + `models/*/amdxpu`）                                                      | ✅ 已完成 |
 | r3b       | L2 `csrc/` 定制 kernel + `csrc/rocm`、`csrc/cpu` 删除 + 同步 `torch_bindings.cpp`/`ops.h`/`CMakeLists.txt`（slim 镜像复用预编译 .so，未做完整源码编译验证，正式部署前需一次完整构建） | ✅ 已完成 |
 | r3c       | L2（可选）attention 后端精简                                                                                                 | ✅ 已完成 |
-| r4a       | L3 `rust/` 前端跳过构建                                                                                                    | ⬜ 下一步 |
+| r4a       | L3 `rust/` 前端：已删除整个目录及构建链路（setup.py/pyproject/Dockerfile/MANIFEST/tools 同步清理）        | ✅ 已完成 |
 | r4b       | L3 KV connector / kv_offload 裁剪                                                                                            | ⬜        |
 | r4c       | L3 `vllm/benchmarks/`、`profiler/`、`tracing/`、`usage/` 裁剪                                                        | ⬜        |
 
@@ -192,6 +192,7 @@ docker run ... vllm-slim:r<N-1> ...   # 回到上一轮通过的镜像
 - 删除后端枚举成员时，要同时清理"运行时会执行的集合成员/字典键"引用——Qwen 自己的文件（`qwen2_vl.py`、`qwen2_5_vl.py`、`mm_encoder_attention.py`）也引用了 `ROCM_AITER_FA`，不是只有被删模型的文件才引用。
 - `nvfp4_ds_mla_cache.h` 被保留的 `cache_kernels.cu` include，头文件保留、仅删 .cu 与 op 注册。
 - CMake HIP-only 分支仍有对已删 `csrc/rocm/` 文件的引用：ROCm 构建已不再支持，这些是不会执行的死分支，不影响 CUDA；如需彻底清理可后续单独做。
+- **r4a 已直接删除 `rust/` 目录及构建链路**（setup.py、pyproject.toml、Dockerfile、MANIFEST.in、tools/build_rust.* 同步清理），不需要额外开关。运行时的 `VLLM_USE_RUST_FRONTEND` 等环境变量为不使用的遗留项（设置后才会报错，不影响默认 Python 前端）。
 
 **Dockerfile.slim 机制相关**（已踩过的坑，勿回退这些设计）
 
