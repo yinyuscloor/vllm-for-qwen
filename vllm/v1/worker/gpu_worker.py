@@ -26,7 +26,6 @@ from vllm.config import (
     update_config,
 )
 from vllm.config.compilation import CompilationMode
-from vllm.config.profiler import validate_profile_prefix
 from vllm.device_allocator import get_mem_allocator_instance
 from vllm.distributed import (
     ensure_model_parallel_initialized,
@@ -91,11 +90,6 @@ from vllm.model_executor.model_loader.weight_checksum import (
 from vllm.model_executor.warmup.kernel_warmup import kernel_warmup
 from vllm.multimodal.gpu_ipc_memory import reserve_mm_ipc_gpu_memory
 from vllm.platforms import current_platform
-from vllm.profiler.wrapper import (
-    create_graph_capture_profiler,
-    create_worker_profiler,
-    validate_worker_profiler_config,
-)
 from vllm.sequence import IntermediateTensors
 from vllm.tasks import SupportedTask
 from vllm.tracing import instrument
@@ -302,7 +296,7 @@ class Worker(WorkerBase):
         self.iteration_timer = make_iteration_timer(vllm_config, rank)
 
     def _validate_profiler_config(self) -> None:
-        validate_worker_profiler_config(self.profiler_config)
+        pass
 
     def _make_elastic_ep_executor(self):
         """Construct elastic EP lazily so platform workers can opt out."""
@@ -1318,16 +1312,7 @@ class Worker(WorkerBase):
         )
 
     def _get_cudagraph_capture_context(self) -> AbstractContextManager[None]:
-        """Let the configured profiler observe CUDA graph capture."""
-        if self.profiler is None:
-            if not self.model_runner.needs_cudagraph_capture():
-                return nullcontext()
-            self.profiler = create_graph_capture_profiler(
-                self.profiler_config, global_rank=self.rank
-            )
-            if self.profiler is None:
-                return nullcontext()
-        return self.profiler.capture_cuda_graphs()
+        return nullcontext()
 
     def reset_mm_cache(self) -> None:
         self.model_runner.reset_mm_cache()
@@ -1587,57 +1572,7 @@ class Worker(WorkerBase):
         max_iterations: int | None = None,
         profiler_kwargs: dict | None = None,
     ):
-        # Check if profiling is enabled
-        if self.profiler_config is None or self.profiler_config.profiler is None:
-            raise RuntimeError(
-                "Profiling is not enabled. Please set --profiler-config to enable "
-                "profiling. Example: "
-                "'--profiler-config.profiler=torch --profiler-config.torch_profiler_dir"
-                "=YOUR_DIR_PATH_TO_DUMP_TRACE'"
-            )
-
-        if is_start:
-            validate_profile_prefix(profile_prefix)
-
-            # Generate the trace name by combining prefix with comprehensive rank suffix
-            from vllm.distributed.utils import get_worker_rank_suffix
-
-            rank_suffix = get_worker_rank_suffix(global_rank=self.rank)
-
-            # Build the full trace name
-            if profile_prefix:
-                trace_name = f"{profile_prefix}_{rank_suffix}"
-            else:
-                trace_name = rank_suffix
-
-            # Create the profiler wrapper only on the first start call
-            if self.profiler is None:
-                self.profiler = create_worker_profiler(
-                    self.profiler_config,
-                    worker_name=trace_name,
-                    local_rank=self.local_rank,
-                    profiler_kwargs=profiler_kwargs,
-                )
-
-            self.profiler.set_output_name(trace_name)
-            self.profiler.set_profiler_kwargs(profiler_kwargs)
-            self.profiler.start(
-                delay_iterations=delay_iterations,
-                max_iterations=max_iterations,
-            )
-        else:
-            if self.profiler is None:
-                logger.warning("Profiler was not started, nothing to stop.")
-                return
-            try:
-                self.profiler.stop()
-            finally:
-                if self.profiler_config.profiler == "proton" and not (
-                    self.profiler.has_cuda_graph_session
-                ):
-                    # Proton output names are fixed when the wrapper is constructed.
-                    # Recreate it so the next profile_prefix is honored.
-                    self.profiler = None
+        raise NotImplementedError("The profiler module has been removed in this build.")
 
     @property
     def randomize_dummy_inputs(self) -> bool:

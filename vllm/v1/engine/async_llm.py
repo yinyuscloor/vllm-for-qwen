@@ -43,7 +43,6 @@ from vllm.lora.request import LoRARequest
 from vllm.multimodal import MULTIMODAL_REGISTRY, MultiModalRegistry
 from vllm.outputs import STREAM_FINISHED, PoolingRequestOutput, RequestOutput
 from vllm.pooling_params import PoolingParams
-from vllm.profiler.wrapper import TorchProfilerWrapper, create_frontend_profiler
 from vllm.renderers import renderer_from_config
 from vllm.renderers.inputs.preprocess import extract_prompt_components
 from vllm.sampling_params import RequestOutputKind, SamplingParams
@@ -107,7 +106,7 @@ class AsyncLLM(EngineClient):
         client_addresses: dict[str, Any] | None = None,
         client_count: int = 1,
         client_index: int = 0,
-        profiler: TorchProfilerWrapper | None = None,
+        profiler: Any = None,
     ) -> None:
         """Create an AsyncLLM.
 
@@ -230,23 +229,6 @@ class AsyncLLM(EngineClient):
         self._profile_lock = asyncio.Lock()
         self._profile_session_guard_enabled = client_count == 1
         self._profile_session_active = False
-        if (
-            not self._frontend_profiler_injected
-            and vllm_config.profiler_config.should_profile_frontend
-        ):
-            if self._profile_session_guard_enabled:
-                self._frontend_profiler_worker_name = (
-                    f"{socket.gethostname()}_{os.getpid()}.async_llm"
-                )
-                self.profiler = create_frontend_profiler(
-                    vllm_config.profiler_config,
-                    worker_name=self._frontend_profiler_worker_name,
-                )
-            else:
-                logger.warning(
-                    "Frontend CPU profiling is disabled when multiple API server "
-                    "processes share an engine."
-                )
 
     @classmethod
     def from_vllm_config(
