@@ -256,7 +256,6 @@ class MMEncoderAttention(CustomOp):
             attn_backend
             in (
                 AttentionBackendEnum.FLASH_ATTN,
-                AttentionBackendEnum.ROCM_AITER_FA,
                 AttentionBackendEnum.TRITON_ATTN,
                 AttentionBackendEnum.FLASHINFER,
             )
@@ -397,7 +396,6 @@ class MMEncoderAttention(CustomOp):
 
         self.is_flash_attn_backend = self.attn_backend in {
             AttentionBackendEnum.FLASH_ATTN,
-            AttentionBackendEnum.ROCM_AITER_FA,
         }
 
         self._fa_version = (
@@ -432,26 +430,7 @@ class MMEncoderAttention(CustomOp):
         if mm_cfg is None or mm_cfg.mm_encoder_attn_dtype != "fp8":
             return
 
-        if self.attn_backend == AttentionBackendEnum.ROCM_AITER_FA:
-            if not current_platform.is_rocm():
-                raise ValueError("AITER FP8 ViT attention requires ROCm.")
-
-            from vllm.platforms.rocm import on_mi3xx
-
-            if not on_mi3xx():
-                raise ValueError(
-                    "AITER FP8 ViT attention requires an MI300-series or "
-                    "MI350-series GPU (gfx942 or gfx950)."
-                )
-            try:
-                from aiter import flash_attn_varlen_fp8_pertensor_func  # noqa: F401
-            except ImportError as exc:
-                raise ValueError(
-                    "mm_encoder_attn_dtype='fp8' with ROCM_AITER_FA requires "
-                    "an AITER build that provides "
-                    "flash_attn_varlen_fp8_pertensor_func."
-                ) from exc
-        elif self.attn_backend == AttentionBackendEnum.FLASHINFER:
+        if self.attn_backend == AttentionBackendEnum.FLASHINFER:
             if not is_flashinfer_cudnn_fp8_prefill_attn_supported():
                 raise ValueError(
                     "mm_encoder_attn_dtype='fp8' requires the FlashInfer "
@@ -461,8 +440,7 @@ class MMEncoderAttention(CustomOp):
                 )
         else:
             raise ValueError(
-                "mm_encoder_attn_dtype='fp8' requires either the "
-                "ROCM_AITER_FA backend on ROCm or the FlashInfer cuDNN "
+                "mm_encoder_attn_dtype='fp8' requires the FlashInfer cuDNN "
                 f"backend on CUDA, got {self.attn_backend}."
             )
 
@@ -617,7 +595,7 @@ class MMEncoderAttention(CustomOp):
             k=key,
             v=value,
             batch_size=bsz,
-            is_rocm_aiter=(self.attn_backend == AttentionBackendEnum.ROCM_AITER_FA),
+            is_rocm_aiter=False,
             fa_version=self._fa_version,
             scale=self.scale,
             cu_seqlens=cu_seqlens,
@@ -824,9 +802,7 @@ class MMEncoderAttention(CustomOp):
         sequence_lengths: torch.Tensor
         | None = None,  # Only used for FlashInfer CuDNN backend
     ) -> torch.Tensor:
-        if self.fp8_enabled and self.attn_backend == AttentionBackendEnum.ROCM_AITER_FA:
-            return self._forward_aiter_fp8(query, key, value, cu_seqlens, max_seqlen)
-        elif self.is_flash_attn_backend:
+        if self.is_flash_attn_backend:
             return self._forward_fa(query, key, value, cu_seqlens, max_seqlen)
         elif self.attn_backend == AttentionBackendEnum.TRITON_ATTN:
             return self._forward_triton(query, key, value, cu_seqlens, max_seqlen)

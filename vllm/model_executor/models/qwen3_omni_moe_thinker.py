@@ -170,7 +170,6 @@ ISO639_1_SUPPORTED_LANGS = {
 # Encoder attention backends that take `max_seqlen` as a kernel launch bound.
 _MAX_SEQLEN_BACKENDS = {
     AttentionBackendEnum.FLASH_ATTN,
-    AttentionBackendEnum.ROCM_AITER_FA,
     AttentionBackendEnum.TRITON_ATTN,
 }
 

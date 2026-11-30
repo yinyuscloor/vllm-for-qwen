@@ -52,24 +52,6 @@ class AttentionBackendEnum(Enum, metaclass=_AttentionBackendEnumMeta):
     TRITON_FLASH_ATTN = (
         "vllm.v1.attention.backends.triton_flash_attn.TritonFlashAttentionBackend"
     )
-    ROCM_ATTN = "vllm.v1.attention.backends.rocm_attn.RocmAttentionBackend"
-    ROCM_SEGMENTED_ATTN = (
-        "vllm.v1.attention.backends.rocm_segmented_attn.RocmSegmentedAttentionBackend"
-    )
-    ROCM_RDNA_ATTN = (
-        "vllm.v1.attention.backends.rocm_rdna_attn.RocmRdnaAttentionBackend"
-    )
-    ROCM_AITER_MLA = "vllm.v1.attention.backends.mla.rocm_aiter_mla.AiterMLABackend"
-    ROCM_AITER_TRITON_MLA = (
-        "vllm.v1.attention.backends.mla.aiter_triton_mla.AiterTritonMLABackend"
-    )
-    ROCM_AITER_FA = (
-        "vllm.v1.attention.backends.rocm_aiter_fa.AiterFlashAttentionBackend"
-    )
-    ROCM_AITER_MLA_SPARSE = (
-        "vllm.v1.attention.backends.mla.rocm_aiter_mla_sparse.ROCMAiterMLASparseBackend"
-    )
-    XPU_MLA_SPARSE = "vllm.v1.attention.backends.mla.xpu_mla_sparse.XPUMLASparseBackend"
     TORCH_SDPA = ""  # this tag is only used for ViT
     FLASHINFER = "vllm.v1.attention.backends.flashinfer.FlashInferBackend"
     FLASHINFER_TS = "vllm.v1.attention.backends.flashinfer_ts.FlashInferTSBackend"
@@ -100,33 +82,6 @@ class AttentionBackendEnum(Enum, metaclass=_AttentionBackendEnumMeta):
     FLASHMLA_SPARSE = (
         "vllm.v1.attention.backends.mla.flashmla_sparse.FlashMLASparseBackend"
     )
-    # DeepSeek V4 sparse MLA backends (model-driven; selected via the V4 layer).
-    FLASHMLA_SPARSE_DSV4 = (
-        "vllm.models.deepseek_v4.sparse_mla.DeepseekV4FlashMLABackend"
-    )
-    FLASHINFER_MLA_SPARSE_DSV4 = (
-        "vllm.models.deepseek_v4.nvidia.flashinfer_sparse."
-        "DeepseekV4FlashInferMLASparseBackend"
-    )
-    ROCM_FLASHMLA_SPARSE_DSV4 = (
-        "vllm.models.deepseek_v4.amd.rocm.DeepseekV4ROCMAiterMLASparseBackend"
-    )
-    # DeepSeek V4.1 sparse MLA backends (model-driven; selected via the V4.1
-    # layer). Separate names from DSV4 so a V4.1 model never resolves the
-    # V4.0 backend classes through this enum.
-    FLASHMLA_SPARSE_DSV41 = (
-        "vllm.models.deepseek_v41.sparse_mla.DeepseekV4FlashMLABackend"
-    )
-    FLASHINFER_MLA_SPARSE_DSV41 = (
-        "vllm.models.deepseek_v41.nvidia.flashinfer_sparse."
-        "DeepseekV4FlashInferMLASparseBackend"
-    )
-    ROCM_FLASHMLA_SPARSE_DSV41 = (
-        "vllm.models.deepseek_v41.amd.rocm.DeepseekV41ROCMAiterMLASparseBackend"
-    )
-    FLASHMLA_MEGA_ATTN_DSV41 = (
-        "vllm.models.deepseek_v41.sparse_mla.FlashMLAMegaAttnBackend"
-    )
     B12X = "vllm.v1.attention.backends.b12x.B12xPagedAttentionBackend"
     FLASH_ATTN_MLA = "vllm.v1.attention.backends.mla.flashattn_mla.FlashAttnMLABackend"
     FLASH_ATTN_MLA_SPARSE = (
@@ -136,24 +91,6 @@ class AttentionBackendEnum(Enum, metaclass=_AttentionBackendEnumMeta):
         "vllm.v1.attention.backends.mla.flashattn_mla_sparse."
         "FlashAttnMLASparseFA4Backend"
     )
-    MINIMAX_M3_SPARSE = (
-        "vllm.models.minimax_m3.common.sparse_attention.MiniMaxM3SparseBackend"
-    )
-    CUTLASS_MSA = (
-        "vllm.models.minimax_m3.nvidia.sparse_attention_msa."
-        "MiniMaxM3SparseCutlassBackend"
-    )
-    TRITON_MSA = (
-        "vllm.models.minimax_m3.nvidia.sparse_attention_msa."
-        "MiniMaxM3SparseTritonBackend"
-    )
-    STEP5_DSA = "vllm.models.step5.nvidia.sparse_attention.Step5DSAAttentionBackend"
-    NEMOTRON_SHORTCUT_SDSA = (
-        "vllm.models.nemotron_shortcut.nvidia.sdsa.backend.SdsaAttentionBackend"
-    )
-    KIMI_K3_KV_BALANCED_MLA = (
-        "vllm.models.kimi_k3.nvidia.kv_balanced_mla.backend.KimiK3KvBalancedMLABackend"
-    )
     NO_ATTENTION = "vllm.v1.attention.backends.no_attention.NoAttentionBackend"
     FLEX_ATTENTION = "vllm.v1.attention.backends.flex_attention.FlexAttentionBackend"
     # HPC Attention Backend:
@@ -162,17 +99,7 @@ class AttentionBackendEnum(Enum, metaclass=_AttentionBackendEnumMeta):
     # currently limited to the Hy3 model,
     # and requires a block size of 64.
     HPC_ATTN = "vllm.v1.attention.backends.hpc_attn.HpcAttentionBackend"
-    ROCM_AITER_UNIFIED_ATTN = (
-        "vllm.v1.attention.backends.rocm_aiter_unified_attn."
-        "RocmAiterUnifiedAttentionBackend"
-    )
-    CPU_ATTN = "vllm.v1.attention.backends.cpu_attn.CPUAttentionBackend"
-    CPU_MLA = "vllm.v1.attention.backends.mla.cpu_mla.CPUMLABackend"
-    AMX_MLA = "vllm.v1.attention.backends.mla.amx_mla.AMXMLABackend"
     TURBOQUANT = "vllm.v1.attention.backends.turboquant_attn.TurboQuantAttentionBackend"
-    ROCM_OCTAVE = (
-        "vllm.v1.attention.backends.rocm_octave_attn.RocmOctaveAttentionBackend"
-    )
     ULTRAQUANT = "vllm.v1.attention.backends.ultraquant_attn.UltraQuantAttentionBackend"
     # Placeholder for third-party/custom backends - must be registered before use
     # set to None to avoid alias with other backend, whose value is an empty string

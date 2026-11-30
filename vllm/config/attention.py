@@ -213,15 +213,6 @@ class AttentionConfig:
     for encoder-only attention."""
 
     def __post_init__(self) -> None:
-        msa_aliases: dict[AttentionBackendEnum, MiniMaxM3MSADecodeBackend] = {
-            AttentionBackendEnum.CUTLASS_MSA: "cutlass",
-            AttentionBackendEnum.TRITON_MSA: "triton",
-        }
-        if self.backend in msa_aliases:
-            self.minimax_m3_msa_decode_backend = msa_aliases[self.backend]
-            # The alias selects only MiniMax's sparse decode kernel. Dense
-            # layers still use the platform's normal automatic backend.
-            self.backend = None
         if AttentionBackendEnum.TORCH_SDPA in (
             self.backend,
             *self.backend_per_kind.values(),
