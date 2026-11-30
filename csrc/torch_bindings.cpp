@@ -429,16 +429,6 @@ STABLE_TORCH_LIBRARY_FRAGMENT(_C, ops) {
       "str kv_cache_dtype=\"auto\", float q_scale=1.0, "
       "Tensor? k_scale=None, Tensor? v_scale=None) -> ()");
 
-#ifdef VLLM_ENABLE_FUSED_KDA_DECODE
-  ops.def(
-      "fused_kda_decode("
-      "Tensor x, Tensor weight, Tensor? bias, Tensor! conv_state, "
-      "Tensor raw_g, Tensor raw_beta, Tensor A_log, Tensor dt_bias, "
-      "Tensor state_indices, Tensor! state, Tensor! out, "
-      "float? lower_bound=None, Tensor? output_gate=None, "
-      "Tensor? norm_weight=None, float norm_eps=1e-5) -> ()");
-#endif
-
 #ifdef VLLM_ENABLE_FUSED_GDN_DECODE
   ops.def(
       "fused_gdn_decode_post_conv_mtp("
@@ -449,93 +439,11 @@ STABLE_TORCH_LIBRARY_FRAGMENT(_C, ops) {
       "str output_gate_activation='silu') -> ()");
 #endif
 
-#ifdef VLLM_ENABLE_FUSED_KDA_CHUNK
-  ops.def(
-      "fused_kda_prologue("
-      "Tensor q, Tensor k, Tensor v, Tensor raw_g, Tensor raw_beta, "
-      "Tensor A_log, Tensor dt_bias, Tensor! qg, Tensor! w, Tensor! u, "
-      "Tensor! kg_t, Tensor! aqk, Tensor! decay, Tensor cu_seqlens, "
-      "Tensor chunk_indices, Tensor? conv_weight, Tensor(e!)? conv_state, "
-      "Tensor? conv_state_indices, Tensor? conv_has_initial_state, "
-      "float scale, float lower_bound) -> ()");
-  ops.def(
-      "fused_kda_chunk("
-      "Tensor qg, Tensor w, Tensor u, Tensor kg_t, Tensor aqk, Tensor decay, "
-      "Tensor? initial_state, Tensor(a!)? final_state, Tensor! out, "
-      "Tensor cu_seqlens, Tensor chunk_offsets, float scale, "
-      "Tensor(b!)? group_state, int groups, "
-      "Tensor(c!)? checkpoint_state=None, Tensor? checkpoint_offsets=None, "
-      "Tensor? checkpoint_state_indices=None, Tensor(d!)? state_cache=None, "
-      "Tensor? state_indices=None, Tensor? has_initial_state=None) -> ()");
-#endif
-
-#ifdef VLLM_ENABLE_BEAM_KERNELS
-  // Beam's MNNVL all-reduce fused with its norm-residual-norm boundary.
-  ops.def(
-      "beam_allreduce_norm(Tensor input, Tensor residual, "
-      "Tensor? post_weight, Tensor? next_weight, Tensor! hidden, "
-      "Tensor!? normalized, int buffer_ptrs, Tensor! flags, "
-      "int multicast_ptr, int local_ptr, int world, int rank, "
-      "float post_eps, float next_eps, float x_scale, float r_scale, "
-      "bool post_norm, bool next_norm, bool scaled, bool one_shot, "
-      "bool small_batch, Tensor? experts, Tensor? expert_weights, "
-      "Tensor? permutation, float routed_scale) -> ()");
-  ops.def(
-      "beam_allreduce(Tensor input, Tensor! output, int buffer_ptrs, "
-      "Tensor! flags, int multicast_ptr, int world, int rank) -> ()");
-#endif
-
-#ifdef VLLM_ENABLE_INKLING2_KERNELS
-  // Inkling2's MNNVL all-reduce fused with its short conv and AttnRes mix.
-  ops.def(
-      "inkling2_allreduce_conv_mix(Tensor? x, Tensor? down, Tensor? src2dst, "
-      "bool two_shot, int multicast_ptr, int local_ptr, int buffer_ptrs, "
-      "Tensor! flags, int rank, int world, Tensor! cache, Tensor conv_weight, "
-      "Tensor positions, Tensor seq_idx, Tensor slots, Tensor block_table, "
-      "Tensor query_start, int stream_offset, int stream_width, "
-      "float conv_scale, Tensor? residual, Tensor? addend, Tensor! conv_out, "
-      "Tensor stack, Tensor? last, Tensor queries, Tensor? norm_weight, "
-      "float eps, float norm_eps, Tensor! out) -> ()");
-  // Its short conv and AttnRes mix on an already reduced input.
-  ops.def(
-      "inkling2_conv_mix(Tensor x, Tensor! cache, Tensor conv_weight, "
-      "Tensor positions, Tensor seq_idx, Tensor slots, Tensor block_table, "
-      "Tensor query_start, int stream_offset, int stream_width, "
-      "float conv_scale, Tensor? residual, Tensor? addend, Tensor! conv_out, "
-      "Tensor stack, Tensor? last, Tensor queries, Tensor? norm_weight, "
-      "float eps, float norm_eps, Tensor! out) -> ()");
-  // Its sequence-parallel collectives: the reduce-scatter of the partial
-  // sums, and the conv + mix of a token shard that all-gathers the mixes.
-  ops.def(
-      "inkling2_seq_parallel_conv_mix(Tensor x, Tensor! cache, "
-      "Tensor conv_weight, Tensor positions, Tensor seq_idx, Tensor slots, "
-      "Tensor block_table, Tensor query_start, int stream_offset, "
-      "int stream_width, float conv_scale, Tensor? residual, Tensor? addend, "
-      "Tensor! conv_out, Tensor stack, Tensor? last, Tensor queries, "
-      "Tensor norm_weight, float eps, float norm_eps, int token_base, "
-      "int halo_rows, int out_bases, int out_offset, int world, "
-      "int out_tokens, int rank, int gather_slot, Tensor! epochs, "
-      "int staging_offset, int tail_rows, int align) -> ()");
-  ops.def(
-      "inkling2_reduce_scatter(int bases, Tensor! epochs, int rank, "
-      "int world, int src_offset, int first, Tensor! out) -> ()");
-#endif
-
 #ifdef VLLM_ENABLE_QWEN4_EXP_HC_UP_GATE_MIX
   // SM100 only; impl registration is in csrc/qwen4_exp/hc_up_gate_mix.cu.
   ops.def(
       "qwen4_exp_hc_up_gate_mix(Tensor! out, Tensor lowrank, Tensor xn, "
       "Tensor w_up) -> ()");
-#endif
-
-#ifdef VLLM_ENABLE_KIMI_K3_ATTN_RES
-  ops.def(
-      "kimi_k3_attn_res("
-      "Tensor! prefix, Tensor? delta, Tensor! blocks, Tensor norm_weight, "
-      "Tensor qk_weight, Tensor? output_norm_weight, Tensor! output, "
-      "int num_blocks, "
-      "int block_write_idx, float eps, "
-      "float output_norm_eps) -> ()");
 #endif
 
   // Apply repetition penalties to logits in-place.
@@ -791,35 +699,9 @@ STABLE_TORCH_LIBRARY_IMPL(_C, CUDA, ops) {
   ops.impl("fused_qknorm_rope_cache",
            TORCH_BOX(&vllm::fused_qknorm_rope_cache));
 #endif
-#ifdef VLLM_ENABLE_FUSED_KDA_DECODE
-  ops.impl("fused_kda_decode", TORCH_BOX(&fused_kda_decode));
-#endif
-
 #ifdef VLLM_ENABLE_FUSED_GDN_DECODE
   ops.impl("fused_gdn_decode_post_conv_mtp",
            TORCH_BOX(&fused_gdn_decode_post_conv_mtp));
-#endif
-
-#ifdef VLLM_ENABLE_FUSED_KDA_CHUNK
-  ops.impl("fused_kda_prologue", TORCH_BOX(&fused_kda_prologue));
-  ops.impl("fused_kda_chunk", TORCH_BOX(&fused_kda_chunk));
-#endif
-
-#ifdef VLLM_ENABLE_BEAM_KERNELS
-  ops.impl("beam_allreduce_norm", TORCH_BOX(&beam_allreduce_norm));
-  ops.impl("beam_allreduce", TORCH_BOX(&beam_allreduce));
-#endif
-#ifdef VLLM_ENABLE_INKLING2_KERNELS
-  ops.impl("inkling2_allreduce_conv_mix",
-           TORCH_BOX(&inkling2_allreduce_conv_mix));
-  ops.impl("inkling2_conv_mix", TORCH_BOX(&inkling2_conv_mix));
-  ops.impl("inkling2_seq_parallel_conv_mix",
-           TORCH_BOX(&inkling2_seq_parallel_conv_mix));
-  ops.impl("inkling2_reduce_scatter", TORCH_BOX(&inkling2_reduce_scatter));
-#endif
-
-#ifdef VLLM_ENABLE_KIMI_K3_ATTN_RES
-  ops.impl("kimi_k3_attn_res", TORCH_BOX(&kimi_k3_attn_res));
 #endif
 
   // Sampler kernels (shared CUDA/ROCm)

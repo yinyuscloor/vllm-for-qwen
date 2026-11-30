@@ -1101,8 +1101,6 @@ if(VLLM_GPU_LANG STREQUAL "CUDA" OR VLLM_GPU_LANG STREQUAL "HIP")
   endif()
 
   if(${CMAKE_CUDA_COMPILER_VERSION} VERSION_GREATER_EQUAL 13.0)
-    cuda_archs_loose_intersection(FUSED_KDA_DECODE_ARCHS
-      "9.0a;10.0f;12.0f" "${CUDA_ARCHS}")
     cuda_archs_loose_intersection(FUSED_GDN_DECODE_ARCHS
       "8.0;8.6;8.9;9.0a;10.0f;11.0f;12.0f" "${CUDA_ARCHS}")
   else()
@@ -1110,18 +1108,6 @@ if(VLLM_GPU_LANG STREQUAL "CUDA" OR VLLM_GPU_LANG STREQUAL "HIP")
     # family-specific targets (10.0f, 11.0f, 12.0f) need CUDA >= 13.0.
     cuda_archs_loose_intersection(FUSED_GDN_DECODE_ARCHS
       "8.0;8.6;8.9;9.0a" "${CUDA_ARCHS}")
-  endif()
-  if(FUSED_KDA_DECODE_ARCHS)
-    set(FUSED_KDA_DECODE_SRC
-      "csrc/kimi_k3/fused_kda_decode_kernel.cu")
-    set_gencode_flags_for_srcs(
-      SRCS "${FUSED_KDA_DECODE_SRC}"
-      CUDA_ARCHS "${FUSED_KDA_DECODE_ARCHS}")
-    set_property(SOURCE ${FUSED_KDA_DECODE_SRC} APPEND PROPERTY
-      COMPILE_OPTIONS "$<$<COMPILE_LANGUAGE:CUDA>:--use_fast_math>")
-    list(APPEND VLLM_STABLE_EXT_SRC "${FUSED_KDA_DECODE_SRC}")
-    message(STATUS
-      "Building fused KDA decode for archs: ${FUSED_KDA_DECODE_ARCHS}")
   endif()
   if(FUSED_GDN_DECODE_ARCHS)
     set(FUSED_GDN_DECODE_SRC
@@ -1135,68 +1121,6 @@ if(VLLM_GPU_LANG STREQUAL "CUDA" OR VLLM_GPU_LANG STREQUAL "HIP")
     list(APPEND VLLM_STABLE_EXT_SRC "${FUSED_GDN_DECODE_SRC}")
     message(STATUS
       "Building fused GDN decode for archs: ${FUSED_GDN_DECODE_ARCHS}")
-  endif()
-
-  # Beam's kernels use NVLink multicast and thread-block clusters. Their norms
-  # must not contract into FMAs to keep the FP32 boundary exact.
-  if(${CMAKE_CUDA_COMPILER_VERSION} VERSION_GREATER_EQUAL 13.0)
-    cuda_archs_loose_intersection(BEAM_KERNEL_ARCHS
-      "9.0a;10.0f;10.3f" "${CUDA_ARCHS}")
-  else()
-    cuda_archs_loose_intersection(BEAM_KERNEL_ARCHS
-      "9.0a;10.0a;10.3a" "${CUDA_ARCHS}")
-  endif()
-  if(BEAM_KERNEL_ARCHS)
-    set(BEAM_KERNEL_SRCS "csrc/beam/allreduce_norm.cu")
-    set_gencode_flags_for_srcs(
-      SRCS "${BEAM_KERNEL_SRCS}"
-      CUDA_ARCHS "${BEAM_KERNEL_ARCHS}")
-    set_property(SOURCE ${BEAM_KERNEL_SRCS} APPEND PROPERTY
-      COMPILE_OPTIONS "$<$<COMPILE_LANGUAGE:CUDA>:--fmad=false>")
-    list(APPEND VLLM_STABLE_EXT_SRC "${BEAM_KERNEL_SRCS}")
-    message(STATUS "Building Beam kernels for archs: ${BEAM_KERNEL_ARCHS}")
-  endif()
-
-  # Inkling2's fused all-reduce uses NVLink multicast and thread-block
-  # clusters. The mixes and norms of its kernels must not contract into FMAs.
-  if(${CMAKE_CUDA_COMPILER_VERSION} VERSION_GREATER_EQUAL 13.0)
-    cuda_archs_loose_intersection(INKLING2_KERNEL_ARCHS
-      "9.0a;10.0f;10.3f" "${CUDA_ARCHS}")
-  else()
-    cuda_archs_loose_intersection(INKLING2_KERNEL_ARCHS
-      "9.0a;10.0a;10.3a" "${CUDA_ARCHS}")
-  endif()
-  if(INKLING2_KERNEL_ARCHS)
-    set(INKLING2_KERNEL_SRCS
-      "csrc/inkling2/allreduce_conv_mix.cu"
-      "csrc/inkling2/conv_mix.cu"
-      "csrc/inkling2/seq_parallel.cu")
-    set_gencode_flags_for_srcs(
-      SRCS "${INKLING2_KERNEL_SRCS}"
-      CUDA_ARCHS "${INKLING2_KERNEL_ARCHS}")
-    set_property(SOURCE ${INKLING2_KERNEL_SRCS} APPEND PROPERTY
-      COMPILE_OPTIONS "$<$<COMPILE_LANGUAGE:CUDA>:--fmad=false>")
-    list(APPEND VLLM_STABLE_EXT_SRC "${INKLING2_KERNEL_SRCS}")
-    message(STATUS
-      "Building Inkling2 kernels for archs: ${INKLING2_KERNEL_ARCHS}")
-  endif()
-
-  if(${CMAKE_CUDA_COMPILER_VERSION} VERSION_GREATER_EQUAL 13.0)
-    cuda_archs_loose_intersection(KIMI_K3_ATTN_RES_ARCHS
-      "10.0f" "${CUDA_ARCHS}")
-  endif()
-  if(KIMI_K3_ATTN_RES_ARCHS)
-    set(KIMI_K3_ATTN_RES_SRC
-      "csrc/kimi_k3/attn_res_kernel.cu")
-    set_gencode_flags_for_srcs(
-      SRCS "${KIMI_K3_ATTN_RES_SRC}"
-      CUDA_ARCHS "${KIMI_K3_ATTN_RES_ARCHS}")
-    set_property(SOURCE ${KIMI_K3_ATTN_RES_SRC} APPEND PROPERTY
-      COMPILE_OPTIONS
-      "$<$<COMPILE_LANGUAGE:CUDA>:--expt-relaxed-constexpr;--expt-extended-lambda;--use_fast_math>")
-    list(APPEND VLLM_STABLE_EXT_SRC "${KIMI_K3_ATTN_RES_SRC}")
-    message(STATUS
-      "Building Kimi K3 AttnRes for archs: ${KIMI_K3_ATTN_RES_ARCHS}")
   endif()
 
   # Qwen4Exp HyperConnection up projection + gate mix (tcgen05).
@@ -1247,36 +1171,6 @@ if(VLLM_GPU_LANG STREQUAL "CUDA" OR VLLM_GPU_LANG STREQUAL "HIP")
   # if CUDA endif
   endif()
 
-  # HIP counterpart of the FUSED_KDA_DECODE block above: same `fused_kda_decode`
-  # op, same VLLM_ENABLE_FUSED_KDA_DECODE guard in torch_bindings.cpp 
-  # Built for the CDNA archs the kernel supports 
-  # (gfx942 / gfx950), so it is only emitted when one of those is in the arch 
-  # list. A multi-arch build that includes them still emits this source for 
-  # every arch in that list. The runtime gate in kda_decode.py keeps the kernel
-  # off unsupported devices. Fused prefill KDA kernels is Only measured on 
-  # gfx950, so it is only built when gfx950 is in the arch list.
-  if(VLLM_GPU_LANG STREQUAL "HIP")
-    set(FUSED_KDA_DECODE_HIP_ARCHS ${VLLM_GPU_ARCHES})
-    list(FILTER FUSED_KDA_DECODE_HIP_ARCHS INCLUDE REGEX "gfx942|gfx950")
-    if(FUSED_KDA_DECODE_HIP_ARCHS)
-      set(FUSED_KDA_DECODE_HIP_SRC
-        "csrc/kimi_k3/fused_kda_decode_kernel_rocm.cu")
-      list(APPEND VLLM_STABLE_EXT_SRC "${FUSED_KDA_DECODE_HIP_SRC}")
-      message(STATUS
-        "Building fused KDA decode for HIP archs: ${FUSED_KDA_DECODE_HIP_ARCHS}")
-    endif()
-
-    set(FUSED_KDA_CHUNK_HIP_ARCHS ${VLLM_GPU_ARCHES})
-    list(FILTER FUSED_KDA_CHUNK_HIP_ARCHS INCLUDE REGEX "gfx950")
-    if(FUSED_KDA_CHUNK_HIP_ARCHS)
-      set(FUSED_KDA_CHUNK_HIP_SRC
-        "csrc/kimi_k3/fused_kda_chunk_kernel_rocm.cu")
-      list(APPEND VLLM_STABLE_EXT_SRC "${FUSED_KDA_CHUNK_HIP_SRC}")
-      message(STATUS
-        "Building fused KDA chunk for HIP archs: ${FUSED_KDA_CHUNK_HIP_ARCHS}")
-    endif()
-  endif()
-
   message(STATUS "Enabling C_stable extension.")
   list(REMOVE_DUPLICATES VLLM_STABLE_EXT_SRC)
   define_extension_target(
@@ -1304,10 +1198,6 @@ if(VLLM_GPU_LANG STREQUAL "CUDA" OR VLLM_GPU_LANG STREQUAL "HIP")
       target_compile_definitions(_C_stable_libtorch PRIVATE
         VLLM_ENABLE_COOPERATIVE_TOPK=1)
     endif()
-    if(FUSED_KDA_DECODE_ARCHS)
-      target_compile_definitions(_C_stable_libtorch PRIVATE
-        VLLM_ENABLE_FUSED_KDA_DECODE=1)
-    endif()
     if(FUSED_MQA_TOPK_ARCHS)
       target_compile_definitions(_C_stable_libtorch PRIVATE
         VLLM_ENABLE_FUSED_MQA_TOPK=1)
@@ -1316,35 +1206,15 @@ if(VLLM_GPU_LANG STREQUAL "CUDA" OR VLLM_GPU_LANG STREQUAL "HIP")
       target_compile_definitions(_C_stable_libtorch PRIVATE
         VLLM_ENABLE_FUSED_GDN_DECODE=1)
     endif()
-    if(KIMI_K3_ATTN_RES_ARCHS)
-      target_compile_definitions(_C_stable_libtorch PRIVATE
-        VLLM_ENABLE_KIMI_K3_ATTN_RES=1)
-    endif()
     if(QWEN4_EXP_HC_UP_GATE_MIX_ARCHS)
       target_compile_definitions(_C_stable_libtorch PRIVATE
         VLLM_ENABLE_QWEN4_EXP_HC_UP_GATE_MIX=1)
-    endif()
-    if(BEAM_KERNEL_ARCHS)
-      target_compile_definitions(_C_stable_libtorch PRIVATE
-        VLLM_ENABLE_BEAM_KERNELS=1)
-    endif()
-    if(INKLING2_KERNEL_ARCHS)
-      target_compile_definitions(_C_stable_libtorch PRIVATE
-        VLLM_ENABLE_INKLING2_KERNELS=1)
     endif()
     # Needed by CUTLASS kernels
     target_compile_definitions(_C_stable_libtorch PRIVATE
       CUTLASS_ENABLE_DIRECT_CUDA_DRIVER_CALL=1)
   elseif(VLLM_GPU_LANG STREQUAL "HIP")
     target_compile_definitions(_C_stable_libtorch PRIVATE USE_ROCM)
-    if(FUSED_KDA_DECODE_HIP_SRC)
-      target_compile_definitions(_C_stable_libtorch PRIVATE
-        VLLM_ENABLE_FUSED_KDA_DECODE=1)
-    endif()
-    if(FUSED_KDA_CHUNK_HIP_SRC)
-      target_compile_definitions(_C_stable_libtorch PRIVATE
-        VLLM_ENABLE_FUSED_KDA_CHUNK=1)
-    endif()
   endif()
 
   # On ROCm, _C_stable_libtorch calls raw HIP APIs (e.g. hipGetDevice in
@@ -1877,7 +1747,6 @@ if (VLLM_GPU_LANG STREQUAL "CUDA")
     include(cmake/external_projects/deepselect.cmake)
     include(cmake/external_projects/fmha_sm100.cmake)
     include(cmake/external_projects/flashmla.cmake)
-    include(cmake/external_projects/flashkda.cmake)
     include(cmake/external_projects/tml_fa4.cmake)
 
     # vllm-flash-attn should be last as it overwrites some CMake functions
