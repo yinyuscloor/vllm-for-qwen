@@ -40,7 +40,6 @@ def main():
     if maybe_run_omni():
         return
 
-    import vllm.entrypoints.cli.benchmark.main
     import vllm.entrypoints.cli.collect_env
     import vllm.entrypoints.cli.download_kernels
     import vllm.entrypoints.cli.launch
@@ -56,7 +55,6 @@ def main():
         vllm.entrypoints.cli.openai,
         vllm.entrypoints.cli.serve,
         vllm.entrypoints.cli.launch,
-        vllm.entrypoints.cli.benchmark.main,
         vllm.entrypoints.cli.collect_env,
         vllm.entrypoints.cli.download_kernels,
         vllm.entrypoints.cli.preload,
@@ -66,8 +64,6 @@ def main():
 
     if sys.argv[1:2] != ["snapshot"]:
         cli_env_setup()
-
-    vllm.entrypoints.cli.benchmark.main.maybe_exec_rust_bench()
 
     parser = FlexibleArgumentParser(
         description="vLLM CLI",
