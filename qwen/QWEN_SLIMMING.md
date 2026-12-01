@@ -74,7 +74,7 @@
 
 分三组执行完毕：**r2a** 定制模型（清 quantization 引用 → 清 warmup 引用 → 删注册映射 → 删目录）；**r2b** 上游模型（先算 import 闭包再删）；**r2c** 解析链五项（模型删干净后的死代码，一项一步）。
 
-### L2 — 平台与后端（已确认仅 CUDA + 文本/VL）（✅ 已全部完成）
+### L2 — 平台与后端（已确认仅 CUDA + 文本/VL）（✅ 完成）
 
 | 目标 | 说明 | 状态 |
 | --- | --- | --- |
@@ -85,7 +85,7 @@
 
 分三步执行：**r3a** 纯 Python 平台代码；**r3b** csrc 精简（构建硬耦合，绑定/头文件/CMake 三处一起改）；**r3c** attention 后端精简（可选）。
 
-### L3 — 整体不构建的组件（✅ 已全部完成）
+### L3 — 整体不构建的组件（✅ 完成）
 
 | 目标 | 说明 | 状态 |
 | --- | --- | --- |
@@ -96,17 +96,17 @@
 | `vllm/profiler/` | 已删除；`profile()` 显式报 NotImplementedError，其余 profile 路径空转 | ✅ r4c-3 |
 | `vllm/tracing/` | **保留**（22 处引用，深耦合） | 保留 |
 
-### L4 — 其他可选精简项（协议入口 / MLA / 快照 / Ray）
+### L4 — 其他可选精简项（协议入口 / MLA / 快照 / Ray）（✅ 完成）
 
 r4 全部完成后的追加轮次，按风险从低到高：
 
 | 目标 | 说明 | 状态 |
 | --- | --- | --- |
-| 非 OpenAI 协议入口：`vllm/entrypoints/anthropic/`、`cohere/`、`grpc_server.py`、`mcp/`、`rl/`、`scale_out/`、`speech_to_text/` | 只用 OpenAI 兼容 API，其他协议入口为独立模块；同步清理 API 路由注册与启动挂载 | ⬜ r5a |
-| `vllm/v1/attention/backends/mla/` | Qwen 全系列不用 MLA（DeepSeek/Kimi 的注意力结构）；同步 registry 枚举与 selector 分支 | ⬜ r5b |
-| `vllm/snapshot/`、`vllm/ray/`、`vllm/v1/executor/ray_executor_v2.py` | 引擎快照与 Ray 分布式执行器，单机单卡用不到 | ⬜ r5c |
+| 非 OpenAI 协议入口：`vllm/entrypoints/anthropic/`、`cohere/`、`grpc_server.py`、`mcp/`、`rl/`、`scale_out/`、`speech_to_text/` | 已删除（60 文件/9988 行）；路由注册与 CLI 参数同步清理；`scale_out/token_in_token_out/` 因被 derenderer 依赖而保留 | ✅ r5a |
+| `vllm/v1/attention/backends/mla/` | 已删除 24 个后端实现文件（27 文件/13601 行）；保留 `index_group.py`（qwen4_exp QSA 依赖）、`sparse_utils.py`、`prefill/`（base/registry/selector，attention 配置启动依赖） | ✅ r5b |
+| `vllm/snapshot/`、`vllm/ray/`、`vllm/v1/executor/ray_executor_v2.py` | 已删除（19 文件/3709 行）；ray 后端显式报 NotImplementedError，`cli/snapshot.py` 与相关引用同步清理 | ✅ r5c |
 
-分三步执行：**r5a** 非 OpenAI 协议入口（独立模块，最好验证）；**r5b** MLA 后端（需同步注册表）；**r5c** snapshot/ray（单机不需要）。
+分三步执行完毕：**r5a** 非 OpenAI 协议入口（独立模块）；**r5b** MLA 后端（同步注册表）；**r5c** snapshot/ray（单机不需要）。
 
 ---
 
@@ -133,9 +133,9 @@ r4 全部完成后的追加轮次，按风险从低到高：
 | r4c-1     | L3 删除 `vllm/benchmarks/` 及 `vllm bench` 子命令                                                                    | ✅ 已完成 |
 | r4c-2     | L3 删除 `vllm/usage/` 用量上报模块并清理各入口引用                                                                   | ✅ 已完成 |
 | r4c-3     | L3 删除 `vllm/profiler/` 并清理引擎侧引用                                                                              | ✅ 已完成 |
-| r5a       | L4 非 OpenAI 协议入口（anthropic/cohere/grpc/mcp/rl/scale_out/speech_to_text）删除 + 路由注册同步                       | ⬜ 下一步 |
-| r5b       | L4 `vllm/v1/attention/backends/mla/` 后端精简 + registry/selector 同步                                                | ⬜        |
-| r5c       | L4 `vllm/snapshot/` + `vllm/ray/` + `ray_executor_v2.py` 删除                                                          | ⬜        |
+| r5a       | L4 非 OpenAI 协议入口（anthropic/cohere/grpc/mcp/rl/scale_out/speech_to_text）删除 + 路由注册同步                       | ✅ 已完成 |
+| r5b       | L4 `vllm/v1/attention/backends/mla/` 后端精简 + registry/selector 同步                                                | ✅ 已完成 |
+| r5c       | L4 `vllm/snapshot/` + `vllm/ray/` + `ray_executor_v2.py` 删除                                                          | ✅ 已完成 |
 
 **全部轮次已完成**：L0（资产）→ L1（模型与解析链）→ L2（平台与后端）→ L3（组件）全部精简并验证通过。后续事项：
 
@@ -227,3 +227,4 @@ docker run ... vllm-slim:r<N-1> ...   # 回到上一轮通过的镜像
 8. fork 的 qwen3_5 GDN kernel 依赖 `flashinfer-python==0.7.4` 的新参数（`checkpoint_state_indices`），Dockerfile 中 pip 升级不可省略；构建期下载需要代理时用 `--build-arg HTTP_PROXY/HTTPS_PROXY` 传入，不要写进 Dockerfile。
 9. **没有构建期 import 冒烟检查**（该构建环境下 MKL 会误报），验证统一在运行期；镜像 ENTRYPOINT 是 `slim_check.py`，起服务要用 `--entrypoint vllm` 覆盖。
 10. 镜像比基础镜像大约 2.4GB 是备份/替换产生的重复层所致，验证阶段可接受；正式部署镜像再优化（合并层或 overlay）。
+11. **最终静态扫描结论**：以基线 `c2cc003c5b` 对比，现存代码中共有 117 处指向已删模块的 import，其中 8 处模块级、109 处嵌套。经逐一追踪加载链，**全部为休眠代码**（ROCm/已删模型专属分支，Qwen 不触发），无需再修。后续若再报 ModuleNotFoundError，按"谁 import 它、在哪个分支"定位即可。
