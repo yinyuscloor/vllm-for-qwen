@@ -58,39 +58,6 @@ class AttentionBackendEnum(Enum, metaclass=_AttentionBackendEnumMeta):
     TRITON_FLASHINFER = (
         "vllm.v1.attention.backends.triton_flashinfer.TritonFlashInferBackend"
     )
-    FLASHINFER_MLA = (
-        "vllm.v1.attention.backends.mla.flashinfer_mla.FlashInferMLABackend"
-    )
-    TOKENSPEED_MLA = (
-        "vllm.v1.attention.backends.mla.tokenspeed_mla.TokenspeedMLABackend"
-    )
-    FLASHINFER_MLA_SPARSE = (
-        "vllm.v1.attention.backends.mla.flashinfer_mla_sparse."
-        "FlashInferMLASparseTRTLLMBackend"
-    )
-    FLASHINFER_MLA_SPARSE_SM120 = (
-        "vllm.v1.attention.backends.mla.flashinfer_mla_sparse."
-        "FlashInferMLASparseSM120Backend"
-    )
-    FLASHINFER_MLA_SPARSE_SM90 = (
-        "vllm.v1.attention.backends.mla.flashinfer_mla_sparse_sm90."
-        "FlashInferMLASparseSM90Backend"
-    )
-    TRITON_MLA = "vllm.v1.attention.backends.mla.triton_mla.TritonMLABackend"
-    CUTLASS_MLA = "vllm.v1.attention.backends.mla.cutlass_mla.CutlassMLABackend"
-    FLASHMLA = "vllm.v1.attention.backends.mla.flashmla.FlashMLABackend"
-    FLASHMLA_SPARSE = (
-        "vllm.v1.attention.backends.mla.flashmla_sparse.FlashMLASparseBackend"
-    )
-    B12X = "vllm.v1.attention.backends.b12x.B12xPagedAttentionBackend"
-    FLASH_ATTN_MLA = "vllm.v1.attention.backends.mla.flashattn_mla.FlashAttnMLABackend"
-    FLASH_ATTN_MLA_SPARSE = (
-        "vllm.v1.attention.backends.mla.flashattn_mla_sparse.FlashAttnMLASparseBackend"
-    )
-    FLASH_ATTN_MLA_SPARSE_FA4 = (
-        "vllm.v1.attention.backends.mla.flashattn_mla_sparse."
-        "FlashAttnMLASparseFA4Backend"
-    )
     NO_ATTENTION = "vllm.v1.attention.backends.no_attention.NoAttentionBackend"
     FLEX_ATTENTION = "vllm.v1.attention.backends.flex_attention.FlexAttentionBackend"
     # HPC Attention Backend:
