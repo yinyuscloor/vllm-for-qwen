@@ -6,10 +6,8 @@ from starlette.datastructures import State
 
 from vllm.config import VllmConfig
 from vllm.entrypoints.common.cli_args import resolve_default_chat_template_kwargs
-from vllm.entrypoints.mcp.tool_server import init_tool_server
 from vllm.entrypoints.openai.models.protocol import BaseModelPath
 from vllm.entrypoints.openai.models.serving import OpenAIModelRegistry
-from vllm.entrypoints.scale_out.factories import init_render_state
 from vllm.entrypoints.serve.tokenize.serving import ServingTokenization
 from vllm.entrypoints.serve.utils.request_logger import RequestLogger
 from vllm.plugins.endpoint_plugins.interface import init_endpoint_plugins_state
@@ -50,7 +48,7 @@ async def init_render_app_state(
     default_chat_template_kwargs = resolve_default_chat_template_kwargs(
         args, tokenizer_mode=vllm_config.model_config.tokenizer_mode
     )
-    state.tool_server = await init_tool_server(args)
+    state.tool_server = None
 
     # The config-resolved reasoning parser carries both the CLI flag (merged
     # in the entrypoint via `create_structured_outputs_config`) and any
@@ -110,12 +108,6 @@ async def init_render_app_state(
         default_chat_template_kwargs=default_chat_template_kwargs,
         trust_request_chat_template=args.trust_request_chat_template,
         max_tokenize_tokens=args.max_tokenize_tokens,
-    )
-
-    init_render_state(
-        state,
-        request_logger,
-        disabled_thinking_effort=args.anthropic_disabled_thinking_effort,
     )
 
     state.vllm_config = vllm_config

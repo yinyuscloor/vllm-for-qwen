@@ -46,14 +46,6 @@ def init_entrypoints_middleware(
 
         app.add_middleware(ScalingMiddleware)
 
-    if "realtime" in supported_tasks:
-        # Add WebSocket metrics middleware
-        from vllm.entrypoints.speech_to_text.realtime.metrics import (
-            WebSocketMetricsMiddleware,
-        )
-
-        app.add_middleware(WebSocketMetricsMiddleware)
-
     if envs.VLLM_DEBUG_LOG_API_SERVER_RESPONSE:
         logger.warning(
             "CAUTION: Enabling log response in the API Server. "

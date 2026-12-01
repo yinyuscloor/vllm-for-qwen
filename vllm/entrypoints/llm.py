@@ -32,7 +32,6 @@ from vllm.entrypoints.common.offline import _O, _R, OfflineInferenceMixin
 from vllm.entrypoints.common.startup import log_non_default_args
 from vllm.entrypoints.generate.beam_search.offline import BeamSearchOfflineMixin
 from vllm.entrypoints.pooling.offline import PoolingOfflineMixin
-from vllm.entrypoints.rl.offline import RLOfflineMixin
 from vllm.exceptions import VLLMValidationError
 from vllm.inputs import PromptType
 from vllm.logger import configure_logging_if_needed, init_logger
@@ -60,7 +59,7 @@ logger = init_logger(__name__)
 
 
 class LLM(
-    BeamSearchOfflineMixin, PoolingOfflineMixin, RLOfflineMixin, OfflineInferenceMixin
+    BeamSearchOfflineMixin, PoolingOfflineMixin, OfflineInferenceMixin
 ):
     """An LLM for generating texts from given prompts and sampling parameters.
 

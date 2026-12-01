@@ -65,15 +65,6 @@ from vllm.entrypoints.serve.engine.protocol import (
     ErrorResponse,
     OpenAIBaseModel,
 )
-from vllm.entrypoints.speech_to_text.transcription.protocol import (
-    TranscriptionRequest,
-    TranscriptionResponseVariant,
-)
-from vllm.entrypoints.speech_to_text.translation.protocol import (
-    TranslationRequest,
-    TranslationResponse,
-    TranslationResponseVerbose,
-)
 from vllm.exceptions import VLLMValidationError
 from vllm.logger import configure_logging_from_args, init_logger
 from vllm.reasoning import ReasoningParserManager

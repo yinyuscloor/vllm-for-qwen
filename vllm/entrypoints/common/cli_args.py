@@ -14,9 +14,6 @@ from typing import Any, Literal, get_args
 import vllm.envs as envs
 from vllm.config import config
 from vllm.engine.arg_utils import AsyncEngineArgs, optional_type
-from vllm.entrypoints.anthropic.protocol import (
-    AnthropicDisabledThinkingEffortOption,
-)
 from vllm.entrypoints.launchers.utils.constants import (
     H11_MAX_HEADER_COUNT_DEFAULT,
     H11_MAX_INCOMPLETE_EVENT_SIZE_DEFAULT,
@@ -179,34 +176,6 @@ class BaseFrontendArgs:
     """If set to False, output deltas will not be logged. Relevant only if
     --enable-log-outputs is set.
     """
-    cohere_is_reasoning_model: bool = True
-    """Cohere `/cohere/v2/chat` only. Whether the served model is a
-    reasoning Command-family model. When True (default), the assistant's
-    chain-of-thought is surfaced as a `thinking` content block (or
-    `content-*` events on the stream). When False, reasoning is
-    surfaced as Cohere's `tool_plan` field (or `tool-plan-delta`
-    events) whenever the model emits tool calls, matching older non-
-    reasoning Command models. Has no effect on the non-Cohere
-    endpoints."""
-    cohere_format: str = "cmd4"
-    """Cohere `--tokenizer-mode cohere` only. Which Cohere prompt
-    format to render: `cmd4` (current Command A+ models; default) or
-    `cmd3` (earlier Cmd-A and Cmd-A reasoning models). Selecting the
-    wrong format silently produces a prompt the model wasn't trained
-    on, which most commonly manifests as the model emitting text but no
-    citations / tool calls / thinking blocks. Equivalent to passing
-    `--default-chat-template-kwargs '{"cohere_format": "..."}'` -- any
-    explicit request-level `chat_template_kwargs.cohere_format` takes
-    priority."""
-    anthropic_disabled_thinking_effort: AnthropicDisabledThinkingEffortOption = "auto"
-    """The `reasoning_effort` used for Anthropic Messages, token counting,
-    and render requests with `thinking: {"type": "disabled"}` or
-    `thinking: {"type": "between_tools"}`.
-    `none` turns thinking off for models that support it; `low` suits
-    models that always think
-    (e.g. GLM-5.3) or reject `none` (e.g. gpt-oss). `auto` (default) uses
-    `low` when the renderer rejects `none` or renders it the same as a
-    thinking effort, and `none` otherwise."""
     log_error_stack: bool = envs.VLLM_SERVER_DEV_MODE
     """If set to True, log the stack trace of error responses"""
     tokens_only: bool = False
@@ -431,15 +400,8 @@ def resolve_default_chat_template_kwargs(
     args: argparse.Namespace,
     tokenizer_mode: str | None = None,
 ) -> dict[str, Any]:
-    """Resolve renderer defaults, including the dedicated Cohere format flag.
-
-    `cohere_format` is only injected for `--tokenizer-mode cohere`; other
-    renderers don't consume it.
-    """
-    kwargs = dict(args.default_chat_template_kwargs or {})
-    if getattr(args, "cohere_format", None) and tokenizer_mode == "cohere":
-        kwargs.setdefault("cohere_format", args.cohere_format)
-    return kwargs
+    """Resolve renderer defaults."""
+    return dict(args.default_chat_template_kwargs or {})
 
 
 def make_arg_parser(parser: FlexibleArgumentParser) -> FlexibleArgumentParser:

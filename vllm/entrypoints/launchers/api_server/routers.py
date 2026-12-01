@@ -48,10 +48,6 @@ def register_api_routers(
 
         register_vllm_dev_api_routers(app)
 
-        from vllm.entrypoints.rl.factories import register_rl_api_routers
-
-        register_rl_api_routers(app)
-
     if "generate" in supported_tasks:
         from vllm.entrypoints.generate.api_router import (
             register_generate_api_routers,
@@ -71,18 +67,6 @@ def register_api_routers(
             )
 
             checkpoint_attach_router(app)
-
-    if "generate" in supported_tasks or "render" in supported_tasks:
-        from vllm.entrypoints.scale_out.factories import register_scale_out_api_routers
-
-        register_scale_out_api_routers(app, supported_tasks)
-
-    if "transcription" in supported_tasks or "realtime" in supported_tasks:
-        from vllm.entrypoints.speech_to_text.factories import (
-            register_speech_to_text_api_routers,
-        )
-
-        register_speech_to_text_api_routers(app, supported_tasks)
 
     if any(task in POOLING_TASKS for task in supported_tasks):
         from vllm.entrypoints.pooling.factories import register_pooling_api_routers

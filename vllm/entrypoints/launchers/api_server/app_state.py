@@ -8,7 +8,6 @@ from starlette.datastructures import State
 
 from vllm.engine.protocol import EngineClient
 from vllm.entrypoints.common.cli_args import resolve_default_chat_template_kwargs
-from vllm.entrypoints.mcp.tool_server import init_tool_server
 from vllm.entrypoints.openai.models.protocol import BaseModelPath
 from vllm.entrypoints.openai.models.serving import OpenAIServingModels
 from vllm.entrypoints.serve.tokenize.serving import ServingTokenization
@@ -68,9 +67,7 @@ async def init_app_state(
     default_chat_template_kwargs = resolve_default_chat_template_kwargs(
         args, tokenizer_mode=vllm_config.model_config.tokenizer_mode
     )
-    state.tool_server = (
-        await init_tool_server(args) if "generate" in supported_tasks else None
-    )
+    state.tool_server = None
 
     # Merge default_mm_loras into the static lora_modules
     default_mm_loras = (
@@ -146,17 +143,6 @@ async def init_app_state(
             request_logger,
             supported_tasks,
             default_chat_template_kwargs,
-        )
-
-        from vllm.entrypoints.scale_out.factories import init_scale_out_state
-
-        init_scale_out_state(state, args, engine_client, request_logger)
-
-    if "transcription" in supported_tasks or "realtime" in supported_tasks:
-        from vllm.entrypoints.speech_to_text.factories import init_speech_to_text_state
-
-        init_speech_to_text_state(
-            engine_client, state, args, request_logger, supported_tasks
         )
 
     if any(task in POOLING_TASKS for task in supported_tasks):

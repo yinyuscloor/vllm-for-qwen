@@ -22,8 +22,14 @@ from openai.types.responses.tool import Mcp
 from openai_harmony import Author, Message, Role, TextContent
 
 from vllm import envs
-from vllm.entrypoints.mcp.tool import Tool
-from vllm.entrypoints.mcp.tool_server import ToolServer
+
+if TYPE_CHECKING:
+    from vllm.entrypoints.mcp.tool import Tool
+    from vllm.entrypoints.mcp.tool_server import ToolServer
+else:
+    Tool = Any
+    ToolServer = Any
+
 from vllm.entrypoints.openai.parser.harmony_utils import (
     get_encoding,
     render_for_completion,

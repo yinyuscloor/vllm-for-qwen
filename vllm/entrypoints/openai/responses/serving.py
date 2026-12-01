@@ -31,9 +31,10 @@ from vllm.entrypoints.generate.base.serving import (
     GenerateBaseServing,
     build_per_request_timing_metrics,
 )
-from vllm.entrypoints.mcp.tool_server import ToolServer
 from vllm.entrypoints.openai.models.serving import OpenAIServingModels
 from vllm.entrypoints.openai.parser.harmony_utils import get_encoding
+
+ToolServer = Any
 from vllm.entrypoints.openai.responses.context import (
     ConversationContext,
     HarmonyContext,
