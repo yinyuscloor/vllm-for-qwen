@@ -96,6 +96,18 @@
 | `vllm/profiler/` | 已删除；`profile()` 显式报 NotImplementedError，其余 profile 路径空转 | ✅ r4c-3 |
 | `vllm/tracing/` | **保留**（22 处引用，深耦合） | 保留 |
 
+### L4 — 其他可选精简项（协议入口 / MLA / 快照 / Ray）
+
+r4 全部完成后的追加轮次，按风险从低到高：
+
+| 目标 | 说明 | 状态 |
+| --- | --- | --- |
+| 非 OpenAI 协议入口：`vllm/entrypoints/anthropic/`、`cohere/`、`grpc_server.py`、`mcp/`、`rl/`、`scale_out/`、`speech_to_text/` | 只用 OpenAI 兼容 API，其他协议入口为独立模块；同步清理 API 路由注册与启动挂载 | ⬜ r5a |
+| `vllm/v1/attention/backends/mla/` | Qwen 全系列不用 MLA（DeepSeek/Kimi 的注意力结构）；同步 registry 枚举与 selector 分支 | ⬜ r5b |
+| `vllm/snapshot/`、`vllm/ray/`、`vllm/v1/executor/ray_executor_v2.py` | 引擎快照与 Ray 分布式执行器，单机单卡用不到 | ⬜ r5c |
+
+分三步执行：**r5a** 非 OpenAI 协议入口（独立模块，最好验证）；**r5b** MLA 后端（需同步注册表）；**r5c** snapshot/ray（单机不需要）。
+
 ---
 
 ## 3. 执行轮次与状态
@@ -121,6 +133,9 @@
 | r4c-1     | L3 删除 `vllm/benchmarks/` 及 `vllm bench` 子命令                                                                    | ✅ 已完成 |
 | r4c-2     | L3 删除 `vllm/usage/` 用量上报模块并清理各入口引用                                                                   | ✅ 已完成 |
 | r4c-3     | L3 删除 `vllm/profiler/` 并清理引擎侧引用                                                                              | ✅ 已完成 |
+| r5a       | L4 非 OpenAI 协议入口（anthropic/cohere/grpc/mcp/rl/scale_out/speech_to_text）删除 + 路由注册同步                       | ⬜ 下一步 |
+| r5b       | L4 `vllm/v1/attention/backends/mla/` 后端精简 + registry/selector 同步                                                | ⬜        |
+| r5c       | L4 `vllm/snapshot/` + `vllm/ray/` + `ray_executor_v2.py` 删除                                                          | ⬜        |
 
 **全部轮次已完成**：L0（资产）→ L1（模型与解析链）→ L2（平台与后端）→ L3（组件）全部精简并验证通过。后续事项：
 
