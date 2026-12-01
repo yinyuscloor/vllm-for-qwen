@@ -17,10 +17,6 @@ import vllm.envs as envs
 from vllm.logger import init_logger
 from vllm.platforms import current_platform
 from vllm.utils.torch_utils import async_tensor_h2d, direct_register_custom_op
-from vllm.v1.attention.ops.rocm_aiter_mla_sparse import (
-    rocm_aiter_sparse_attn_indexer,
-    rocm_aiter_sparse_attn_indexer_fake,
-)
 
 if TYPE_CHECKING:
     from aiter import ActivationType
@@ -3411,6 +3407,11 @@ class rocm_aiter_ops:
             # This op has self-contained Triton/C++ implementations on gfx950.
             # Only its optional top-k fast path comes from aiter.
             if on_gfx950() and not _OPS_REGISTERED:
+                from vllm.v1.attention.ops.rocm_aiter_mla_sparse import (
+                    rocm_aiter_sparse_attn_indexer,
+                    rocm_aiter_sparse_attn_indexer_fake,
+                )
+
                 direct_register_custom_op(
                     op_name="rocm_aiter_sparse_attn_indexer",
                     op_func=rocm_aiter_sparse_attn_indexer,
@@ -3627,6 +3628,11 @@ class rocm_aiter_ops:
                 op_func=_rocm_aiter_per_token_quant_impl,
                 fake_impl=_rocm_aiter_per_token_quant_fake,
                 dispatch_key=current_platform.dispatch_key,
+            )
+
+            from vllm.v1.attention.ops.rocm_aiter_mla_sparse import (
+                rocm_aiter_sparse_attn_indexer,
+                rocm_aiter_sparse_attn_indexer_fake,
             )
 
             direct_register_custom_op(
