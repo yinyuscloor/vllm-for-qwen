@@ -121,7 +121,6 @@ from vllm.config.watermarking import WatermarkConfig
 from vllm.logger import configure_logging_if_needed, init_logger, suppress_logging
 from vllm.platforms import CpuArchEnum, current_platform
 from vllm.plugins import load_general_plugins
-from vllm.ray.lazy_utils import is_in_ray_actor, is_ray_initialized
 from vllm.transformers_utils.config import maybe_override_with_speculators
 from vllm.transformers_utils.repo_utils import get_model_path
 from vllm.transformers_utils.utils import is_cloud_storage
@@ -2364,31 +2363,7 @@ class EngineArgs:
             )
 
         ray_runtime_env = None
-        if is_ray_initialized():
-            # Ray Serve LLM calls `create_engine_config` in the context
-            # of a Ray task, therefore we check is_ray_initialized()
-            # as opposed to is_in_ray_actor().
-            import ray
-
-            ray_runtime_env = ray.get_runtime_context().runtime_env
-            # Avoid logging sensitive environment variables
-            sanitized_env = ray_runtime_env.to_dict() if ray_runtime_env else {}
-            if "env_vars" in sanitized_env:
-                sanitized_env["env_vars"] = {
-                    k: "***" for k in sanitized_env["env_vars"]
-                }
-            logger.info("Using ray runtime env (env vars redacted): %s", sanitized_env)
-
-        # Get the current placement group if Ray is initialized and
-        # we are in a Ray actor. If so, then the placement group will be
-        # passed to spawned processes.
         placement_group = None
-        if is_in_ray_actor():
-            import ray
-
-            # This call initializes Ray automatically if it is not initialized,
-            # but we should not do this here.
-            placement_group = ray.util.get_current_placement_group()
 
         assert not headless or not self.data_parallel_hybrid_lb, (
             "data_parallel_hybrid_lb is not applicable in headless mode"

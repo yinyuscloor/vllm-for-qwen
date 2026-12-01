@@ -47,7 +47,6 @@ def main():
     import vllm.entrypoints.cli.preload
     import vllm.entrypoints.cli.run_batch
     import vllm.entrypoints.cli.serve
-    import vllm.entrypoints.cli.snapshot
     from vllm.entrypoints.common.startup import VLLM_SUBCMD_PARSER_EPILOG, cli_env_setup
     from vllm.utils.argparse_utils import FlexibleArgumentParser
 
@@ -59,11 +58,9 @@ def main():
         vllm.entrypoints.cli.download_kernels,
         vllm.entrypoints.cli.preload,
         vllm.entrypoints.cli.run_batch,
-        vllm.entrypoints.cli.snapshot,
     ]
 
-    if sys.argv[1:2] != ["snapshot"]:
-        cli_env_setup()
+    cli_env_setup()
 
     parser = FlexibleArgumentParser(
         description="vLLM CLI",

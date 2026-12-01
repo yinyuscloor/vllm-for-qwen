@@ -76,9 +76,9 @@ class Executor(ABC):
                 )
             executor_class = distributed_executor_backend
         elif distributed_executor_backend == "ray":
-            from vllm.v1.executor.ray_executor_v2 import RayExecutorV2
-
-            executor_class = RayExecutorV2
+            raise NotImplementedError(
+                "The Ray executor has been removed in this build."
+            )
         elif distributed_executor_backend == "mp":
             from vllm.v1.executor.multiproc_executor import MultiprocExecutor
 
