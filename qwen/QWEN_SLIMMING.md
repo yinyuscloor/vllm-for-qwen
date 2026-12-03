@@ -108,6 +108,18 @@ r4 全部完成后的追加轮次，按风险从低到高：
 
 分三步执行完毕：**r5a** 非 OpenAI 协议入口（独立模块）；**r5b** MLA 后端（同步注册表）；**r5c** snapshot/ray（单机不需要）。
 
+### L5 — 收尾性清理
+
+全部精简完成后的整洁性清理，均不影响运行：
+
+| 目标 | 说明 | 状态 |
+| --- | --- | --- |
+| CMakeLists HIP-only 死分支 | 对已删 `csrc/rocm/` 文件的引用仍在 HIP-only 分支中（不会执行）；删除这些分支或其中引用 | ⬜ r6a |
+| 运行时 Rust frontend 遗留环境变量 | `vllm/envs.py` 中 `VLLM_USE_RUST_FRONTEND`、`VLLM_RUST_FRONTEND_PATH`、`VLLM_USE_RUST_BENCH` 等已无对应实现，删除或标记废弃 | ⬜ r6b |
+| 已删模型的残留 config 类 | `vllm/model_executor/models/config.py` 中 MuseGlimmerAttentionConfig、UnlimitedOCR2 等配置类仍在（不会执行），删除并同步注册表 | ⬜ r6c |
+
+三项均为不影响运行的整洁性清理；每步一笔提交 + 一个镜像 tag 验证。
+
 ---
 
 ## 3. 执行轮次与状态
@@ -136,6 +148,9 @@ r4 全部完成后的追加轮次，按风险从低到高：
 | r5a       | L4 非 OpenAI 协议入口（anthropic/cohere/grpc/mcp/rl/scale_out/speech_to_text）删除 + 路由注册同步                       | ✅ 已完成 |
 | r5b       | L4 `vllm/v1/attention/backends/mla/` 后端精简 + registry/selector 同步                                                | ✅ 已完成 |
 | r5c       | L4 `vllm/snapshot/` + `vllm/ray/` + `ray_executor_v2.py` 删除                                                          | ✅ 已完成 |
+| r6a       | L5 CMakeLists HIP-only 死分支清理                                                                                     | ⬜ 待做 |
+| r6b       | L5 运行时 Rust frontend 遗留环境变量清理                                                                                | ⬜ 待做 |
+| r6c       | L5 已删模型的残留 config 类清理                                                                                       | ⬜ 待做 |
 
 **全部轮次已完成**：L0（资产）→ L1（模型与解析链）→ L2（平台与后端）→ L3（组件）全部精简并验证通过。后续事项：
 
