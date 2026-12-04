@@ -34,5 +34,4 @@ class DiffusionConfig:
 
     model_options: dict[str, Any] | DiffusionModelOptions = Field(default_factory=dict)
     """Model-specific options. The accepted keys depend on the model and are
-    validated once the model is known, e.g. `NemotronDiffusionOptions` or
-    `DiffusionGemmaDiffusionOptions` in `vllm.model_executor.models.config`."""
+    validated once the model is known."""

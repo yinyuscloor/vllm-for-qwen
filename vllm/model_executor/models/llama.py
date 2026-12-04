@@ -571,12 +571,8 @@ else:
 class LlamaBidirectionalForSequenceClassification(
     _LlamaBidirectionalForSequenceClassificationBase
 ):
-    # This class sets the correct attention type and pooling type
-    # through LlamaBidirectionalConfig.
     pass
 
 
 class LlamaBidirectionalModel(_LlamaBidirectionalModelBase):
-    # This class sets the correct attention type and pooling type
-    # through LlamaBidirectionalConfig.
     pass
