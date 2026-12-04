@@ -1,5 +1,5 @@
 # 精简验证镜像：官方 vLLM 运行环境 + 本仓库精简后的 vllm/ 代码。
-# 不重新编译源码，只替换 Python 代码，构建是秒级的。
+# 不重新编译源码，只替换 Python 代码并升级指定依赖。
 # 构建上下文必须是仓库根目录：
 #   docker build -f qwen/Dockerfile.slim -t vllm-slim:rN .
 
@@ -11,30 +11,23 @@ FROM vllm/vllm-openai:v0.33.0
 # 容器内工作目录
 WORKDIR /workspace
 
-# 定位镜像里已安装的 vllm 包目录（通常是 /usr/local/lib/python3.12/dist-packages/vllm），
-# 并整体备份到 /opt/vllm_orig —— 备份用于后面还原不在 git 仓库里的文件。
-# 包路径写入文件接力，因为下一条 RUN 是新的 shell，变量传不过去。
-RUN VLLM_DIR=$(python3 -c "import vllm, os; print(os.path.dirname(vllm.__file__))") && \
-    cp -r "$VLLM_DIR" /opt/vllm_orig && \
-    echo "$VLLM_DIR" > /opt/vllm_dir.txt
-
-# 把仓库里精简后的 vllm/ 目录复制到镜像的临时位置
-COPY vllm/ /opt/vllm_slim/
-
+# 通过 BuildKit bind mount 把仓库里的 vllm/ 挂载到 /opt/vllm_slim。
+# 挂载内容只在这条 RUN 中可见，不会单独形成 COPY 层；要求使用 BuildKit/buildx 构建。
+#
 # 核心替换逻辑：
-# 1) 先整个删掉原安装包，再拷入精简后的代码 —— 必须先删再拷，直接覆盖会留下
-#    已被精简掉的旧 .py 文件，导致"删错引用"测不出来；
-# 2) 从备份还原三类不在 git 仓库里的文件：
+# 1) 定位并备份原安装包，再整个删除原目录、拷入精简代码 —— 必须先删再拷，
+#    直接覆盖会留下已精简的旧 .py 文件，导致"删错引用"测不出来；
+# 2) 从备份还原不在 git 仓库里的文件：
 #    - *.so 编译产物（_C.abi3.so 等，缺了 import 就报错）；
-#    - vllm_flash_attn/ 下构建期由 setup.py 拷入的 Python 文件（layers/rotary.py 等，
-#      仓库里只有 __init__.py 和 flash_attn_interface.py），用 cp -n 不覆盖仓库已有文件；
-#    - third_party/ 下构建期拷入的目录（flashmla、triton_kernels、deep_gemm、
-#      fmha_sm100、tml_fa4 等，见 setup.py:430-471），同样只补缺不覆盖；
+#    - vllm_flash_attn/ 与 third_party/ 下构建期由 setup.py 拷入的 Python 文件，
+#      用 cp -n 只补缺，不覆盖仓库已有文件；
 #    - _version.py（pip 安装时由 setuptools-scm 生成，还原可消去版本号警告）；
-# 3) 清理备份和临时目录，减小镜像体积。
+# 3) 备份在同一条 RUN 中创建并删除，不会沉淀为独立镜像层，避免重复占用空间。
 # 注：不做构建期 import 冒烟检查（某些构建环境下 MKL 会误报），
 # 验证统一放在运行期（slim_check.py / vllm serve）。
-RUN VLLM_DIR=$(cat /opt/vllm_dir.txt) && \
+RUN --mount=type=bind,source=vllm,target=/opt/vllm_slim \
+    VLLM_DIR=$(python3 -c "import vllm, os; print(os.path.dirname(vllm.__file__))") && \
+    cp -r "$VLLM_DIR" /opt/vllm_orig && \
     rm -rf "$VLLM_DIR" && \
     cp -r /opt/vllm_slim "$VLLM_DIR" && \
     cd /opt/vllm_orig && \
@@ -42,7 +35,7 @@ RUN VLLM_DIR=$(cat /opt/vllm_dir.txt) && \
     cp -rn /opt/vllm_orig/vllm_flash_attn/. "$VLLM_DIR/vllm_flash_attn/" && \
     cp -rn /opt/vllm_orig/third_party/. "$VLLM_DIR/third_party/" && \
     (cp /opt/vllm_orig/_version.py "$VLLM_DIR/" 2>/dev/null || true) && \
-    rm -rf /opt/vllm_orig /opt/vllm_slim
+    rm -rf /opt/vllm_orig
 
 # 对齐第三方依赖版本：fork 的定制 GDN kernel（qwen3_5）调用了
 # flashinfer 0.7.4 才有的 chunk_gated_delta_rule(checkpoint_state_indices=...) 参数，

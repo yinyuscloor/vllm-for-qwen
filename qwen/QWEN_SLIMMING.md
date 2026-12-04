@@ -120,6 +120,14 @@ r4 全部完成后的追加轮次，按风险从低到高：
 
 三项均为不影响运行的整洁性清理；每步一笔提交 + 一个镜像 tag 验证。
 
+### L6 — 镜像构建优化（✅ 完成）
+
+| 目标 | 说明 | 状态 |
+| --- | --- | --- |
+| `qwen/Dockerfile.slim` 重复层 | 已改用 BuildKit `RUN --mount=type=bind` 挂载精简源码，在同一条 `RUN` 中完成备份、替换、生成文件还原和临时目录清理；备份目录与临时源码不再分别沉淀为镜像层，最终安装文件不变 | ✅ r7a |
+
+**r7a** 已合并备份与替换层；构建后需对比镜像体积，并验证模型加载与真实请求。需要 BuildKit/buildx，不再兼容已弃用的 legacy builder。
+
 ---
 
 ## 3. 执行轮次与状态
@@ -151,11 +159,11 @@ r4 全部完成后的追加轮次，按风险从低到高：
 | r6a       | L5 CMakeLists HIP-only 死分支清理                                                                                     | ✅ 已完成 |
 | r6b       | L5 运行时 Rust frontend 遗留环境变量清理                                                                                | ✅ 已完成 |
 | r6c       | L5 已删模型的残留 config 类清理                                                                                       | ✅ 已完成 |
+| r7a       | L6 使用 BuildKit bind mount 合并 slim 镜像备份与替换层，消除重复数据层                                          | ✅ 已完成 |
 
-**全部轮次已完成**：L0（资产）→ L1（模型与解析链）→ L2（平台与后端）→ L3（组件）→ L4（可选模块）→ L5（收尾清理）。后续事项：
+**全部轮次已完成**：L0（资产）→ L1（模型与解析链）→ L2（平台与后端）→ L3（组件）→ L4（可选模块）→ L5（收尾清理）→ L6（镜像构建优化）。后续事项：
 
 1. **完整源码构建验证**：r3b 的 csrc 删除未经过完整编译验证（slim 镜像复用预编译 .so），正式部署前务必在 GPU 机器做一次完整源码构建。
-2. 正式部署镜像优化：去重复层（备份/替换产生的约 2.4GB 增量）或改为 overlay 方式。
 
 ---
 
@@ -231,8 +239,8 @@ docker run ... vllm-slim:r<N-1> ...   # 回到上一轮通过的镜像
 
 - 删除后端枚举成员时，要同时清理"运行时会执行的集合成员/字典键"引用——Qwen 自己的文件（`qwen2_vl.py`、`qwen2_5_vl.py`、`mm_encoder_attention.py`）也引用了 `ROCM_AITER_FA`，不是只有被删模型的文件才引用。
 - `nvfp4_ds_mla_cache.h` 被保留的 `cache_kernels.cu` include，头文件保留、仅删 .cu 与 op 注册。
-- CMake HIP-only 分支仍有对已删 `csrc/rocm/` 文件的引用：ROCm 构建已不再支持，这些是不会执行的死分支，不影响 CUDA；如需彻底清理可后续单独做。
-- **r4a 已直接删除 `rust/` 目录及构建链路**（setup.py、pyproject.toml、Dockerfile、MANIFEST.in、tools/build_rust.* 同步清理），不需要额外开关。运行时的 `VLLM_USE_RUST_FRONTEND` 等环境变量为不使用的遗留项（设置后才会报错，不影响默认 Python 前端）。
+- CMake HIP-only 死分支及 quickreduce 引用已在 r6a 清理；ROCm 构建不再支持。
+- **r4a 已直接删除 `rust/` 目录及构建链路**（setup.py、pyproject.toml、Dockerfile、MANIFEST.in、tools/build_rust.* 同步清理）；运行时遗留的 `VLLM_USE_RUST_FRONTEND` 等环境变量也已在 r6b 删除。
 
 **Dockerfile.slim 机制相关**（已踩过的坑，勿回退这些设计）
 
@@ -240,5 +248,5 @@ docker run ... vllm-slim:r<N-1> ...   # 回到上一轮通过的镜像
 7. 替换包时必须还原三类**不在 git 仓库里**的文件：`*.so` 编译产物、`vllm_flash_attn/` 与 `third_party/` 下构建期由 setup.py 拷入的 Python 文件、`_version.py`。漏还原会报各种 `ModuleNotFoundError`。
 8. fork 的 qwen3_5 GDN kernel 依赖 `flashinfer-python==0.7.4` 的新参数（`checkpoint_state_indices`），Dockerfile 中 pip 升级不可省略；构建期下载需要代理时用 `--build-arg HTTP_PROXY/HTTPS_PROXY` 传入，不要写进 Dockerfile。
 9. **没有构建期 import 冒烟检查**（该构建环境下 MKL 会误报），验证统一在运行期；镜像 ENTRYPOINT 是 `slim_check.py`，起服务要用 `--entrypoint vllm` 覆盖。
-10. 镜像比基础镜像大约 2.4GB 是备份/替换产生的重复层所致，验证阶段可接受；正式部署镜像再优化（合并层或 overlay）。
+10. r7a 已使用 BuildKit bind mount 在同一 `RUN` 中完成备份、替换和清理，备份与临时源码不再形成独立层；构建需要 buildx，实际体积变化在 GPU 机器对比 `r6c` 与 `r7a` 镜像确认。
 11. **最终静态扫描结论**：以基线 `c2cc003c5b` 对比，现存代码中共有 117 处指向已删模块的 import，其中 8 处模块级、109 处嵌套。经逐一追踪加载链，**全部为休眠代码**（ROCm/已删模型专属分支，Qwen 不触发），无需再修。后续若再报 ModuleNotFoundError，按"谁 import 它、在哪个分支"定位即可。
