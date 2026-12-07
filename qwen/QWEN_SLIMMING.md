@@ -124,7 +124,7 @@ r4 全部完成后的追加轮次，按风险从低到高：
 
 | 目标                            | 说明                                                                                                                                                                            | 状态   |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| `qwen/Dockerfile.slim` 重复层 | 已改用 BuildKit `RUN --mount=type=bind` 挂载精简源码，在同一条 `RUN` 中完成备份、替换、生成文件还原和临时目录清理；备份目录与临时源码不再分别沉淀为镜像层，最终安装文件不变 | 待验证 |
+| `qwen/Dockerfile.slim` 重复层 | 已改用 BuildKit `RUN --mount=type=bind` 挂载精简源码，在同一条 `RUN` 中完成备份、替换、生成文件还原和临时目录清理；备份目录与临时源码不再分别沉淀为镜像层，最终安装文件不变 | ✅ r7a |
 
 **r7a** 已合并备份与替换层；构建后需对比镜像体积，并验证模型加载与真实请求。需要 BuildKit/buildx，不再兼容已弃用的 legacy builder。
 
@@ -135,31 +135,31 @@ r4 全部完成后的追加轮次，按风险从低到高：
 每轮 = 本机删除+暂存（用户提交）→ GPU 机器构建对应 tag 镜像 → 运行期验证 → 通过再进下一轮。
 轮次编号与第 2 节风险层级对应：**L0 = r1 系列、L1 = r2 系列、L2 = r3 系列、L3 = r4 系列**。
 
-| 轮次      | 内容                                                                                                                                                                                              | 状态      |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| r0        | 验证资产：`Dockerfile.slim`、`slim_check.py`、文档                                                                                                                                            | ✅ 已完成 |
-| r1a       | 删 `tests/`                                                                                                                                                                                     | ✅ 已完成 |
-| r1b       | 删 `docs/`                                                                                                                                                                                      | ✅ 已完成 |
-| r1c       | 删 `examples/`、`benchmarks/`                                                                                                                                                                 | ✅ 已完成 |
-| r1d-1/2/3 | 删非 Qwen recipes / 非 CUDA docker 文件 / `.buildkite/test_areas`                                                                                                                               | ✅ 已完成 |
-| r2a-1～4  | 删 `vllm/models/` 非 Qwen 定制模型（清 quantization 引用 → 清 warmup 引用 → 删注册映射 → 删目录）                                                                                            | ✅ 已完成 |
-| r2b       | 删 `vllm/model_executor/models/` 非 Qwen 上游模型 + 同步 `registry.py`（含 expert_substitution 误删恢复）                                                                                     | ✅ 已完成 |
-| r2c-1～5  | 解析链精简：reasoning → tool_parsers → renderers → tokenizers → parser，一项一步 + 同步各注册表（含 harmony 懒加载修复）                                                                      | ✅ 已完成 |
-| r3a       | L2 平台 Python 代码精简（`platforms/` 非 CUDA + `models/*/amdxpu`）                                                                                                                           | ✅ 已完成 |
-| r3b       | L2 `csrc/` 定制 kernel + `csrc/rocm`、`csrc/cpu` 删除 + 同步 `torch_bindings.cpp`/`ops.h`/`CMakeLists.txt`（slim 镜像复用预编译 .so，未做完整源码编译验证，正式部署前需一次完整构建） | ✅ 已完成 |
-| r3c       | L2（可选）attention 后端精简                                                                                                                                                                      | ✅ 已完成 |
-| r4a       | L3 `rust/` 前端：已删除整个目录及构建链路（setup.py/pyproject/Dockerfile/MANIFEST/tools 同步清理）                                                                                              | ✅ 已完成 |
-| r4b       | L3 KV connector 保守裁剪（删除第三方重型实现，框架保留）                                                                                                                                          | ✅ 已完成 |
-| r4c-1     | L3 删除 `vllm/benchmarks/` 及 `vllm bench` 子命令                                                                                                                                             | ✅ 已完成 |
-| r4c-2     | L3 删除 `vllm/usage/` 用量上报模块并清理各入口引用                                                                                                                                              | ✅ 已完成 |
-| r4c-3     | L3 删除 `vllm/profiler/` 并清理引擎侧引用                                                                                                                                                       | ✅ 已完成 |
-| r5a       | L4 非 OpenAI 协议入口（anthropic/cohere/grpc/mcp/rl/scale_out/speech_to_text）删除 + 路由注册同步                                                                                                 | ✅ 已完成 |
-| r5b       | L4 `vllm/v1/attention/backends/mla/` 后端精简 + registry/selector 同步                                                                                                                          | ✅ 已完成 |
-| r5c       | L4 `vllm/snapshot/` + `vllm/ray/` + `ray_executor_v2.py` 删除                                                                                                                               | ✅ 已完成 |
-| r6a       | L5 CMakeLists HIP-only 死分支清理                                                                                                                                                                 | ✅ 已完成 |
-| r6b       | L5 运行时 Rust frontend 遗留环境变量清理                                                                                                                                                          | ✅ 已完成 |
-| r6c       | L5 已删模型的残留 config 类清理                                                                                                                                                                   | ✅ 已完成 |
-| r7a       | L6 使用 BuildKit bind mount 合并 slim 镜像备份与替换层，消除重复数据层                                                                                                                            |           |
+| 轮次      | 内容                                                                                                                                                                                              | 状态       |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| r0        | 验证资产：`Dockerfile.slim`、`slim_check.py`、文档                                                                                                                                            | ✅ 已完成  |
+| r1a       | 删 `tests/`                                                                                                                                                                                     | ✅ 已完成  |
+| r1b       | 删 `docs/`                                                                                                                                                                                      | ✅ 已完成  |
+| r1c       | 删 `examples/`、`benchmarks/`                                                                                                                                                                 | ✅ 已完成  |
+| r1d-1/2/3 | 删非 Qwen recipes / 非 CUDA docker 文件 / `.buildkite/test_areas`                                                                                                                               | ✅ 已完成  |
+| r2a-1～4  | 删 `vllm/models/` 非 Qwen 定制模型（清 quantization 引用 → 清 warmup 引用 → 删注册映射 → 删目录）                                                                                            | ✅ 已完成  |
+| r2b       | 删 `vllm/model_executor/models/` 非 Qwen 上游模型 + 同步 `registry.py`（含 expert_substitution 误删恢复）                                                                                     | ✅ 已完成  |
+| r2c-1～5  | 解析链精简：reasoning → tool_parsers → renderers → tokenizers → parser，一项一步 + 同步各注册表（含 harmony 懒加载修复）                                                                      | ✅ 已完成  |
+| r3a       | L2 平台 Python 代码精简（`platforms/` 非 CUDA + `models/*/amdxpu`）                                                                                                                           | ✅ 已完成  |
+| r3b       | L2 `csrc/` 定制 kernel + `csrc/rocm`、`csrc/cpu` 删除 + 同步 `torch_bindings.cpp`/`ops.h`/`CMakeLists.txt`（slim 镜像复用预编译 .so，未做完整源码编译验证，正式部署前需一次完整构建） | ✅ 已完成  |
+| r3c       | L2（可选）attention 后端精简                                                                                                                                                                      | ✅ 已完成  |
+| r4a       | L3 `rust/` 前端：已删除整个目录及构建链路（setup.py/pyproject/Dockerfile/MANIFEST/tools 同步清理）                                                                                              | ✅ 已完成  |
+| r4b       | L3 KV connector 保守裁剪（删除第三方重型实现，框架保留）                                                                                                                                          | ✅ 已完成  |
+| r4c-1     | L3 删除 `vllm/benchmarks/` 及 `vllm bench` 子命令                                                                                                                                             | ✅ 已完成  |
+| r4c-2     | L3 删除 `vllm/usage/` 用量上报模块并清理各入口引用                                                                                                                                              | ✅ 已完成  |
+| r4c-3     | L3 删除 `vllm/profiler/` 并清理引擎侧引用                                                                                                                                                       | ✅ 已完成  |
+| r5a       | L4 非 OpenAI 协议入口（anthropic/cohere/grpc/mcp/rl/scale_out/speech_to_text）删除 + 路由注册同步                                                                                                 | ✅ 已完成  |
+| r5b       | L4 `vllm/v1/attention/backends/mla/` 后端精简 + registry/selector 同步                                                                                                                          | ✅ 已完成  |
+| r5c       | L4 `vllm/snapshot/` + `vllm/ray/` + `ray_executor_v2.py` 删除                                                                                                                               | ✅ 已完成  |
+| r6a       | L5 CMakeLists HIP-only 死分支清理                                                                                                                                                                 | ✅ 已完成  |
+| r6b       | L5 运行时 Rust frontend 遗留环境变量清理                                                                                                                                                          | ✅ 已完成  |
+| r6c       | L5 已删模型的残留 config 类清理                                                                                                                                                                   | ✅ 已完成  |
+| r7a       | L6 使用 BuildKit bind mount 合并 slim 镜像备份与替换层，消除重复数据层                                                                                                                            | ✅ 已完成  |
 
 **全部轮次已完成**：L0（资产）→ L1（模型与解析链）→ L2（平台与后端）→ L3（组件）→ L4（可选模块）→ L5（收尾清理）→ L6（镜像构建优化）。后续事项：
 
