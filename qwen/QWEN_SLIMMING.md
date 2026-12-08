@@ -163,7 +163,7 @@ r4 全部完成后的追加轮次，按风险从低到高：
 
 **全部轮次已完成**：L0（资产）→ L1（模型与解析链）→ L2（平台与后端）→ L3（组件）→ L4（可选模块）→ L5（收尾清理）→ L6（镜像构建优化）。后续事项：
 
-1. **完整源码构建验证**：r3b 的 csrc 删除未经过完整编译验证（slim 镜像复用预编译 .so），正式部署前务必在 GPU 机器做一次完整源码构建。已修复 `docker/Dockerfile` 中对已删 `examples/`、`benchmarks/` 的 COPY 引用，并移除因此不可用的 `vllm-sagemaker` 阶段；同时删除 r6a 遗留的 Legacy `_C` HIP 构建块，修复其中未闭合 `set(VLLM_EXT_SRC` 导致的 CMake 解析错误。完整编译与运行结果待服务器验证。
+1. **完整源码构建验证**：r3b 的 csrc 删除未经过完整编译验证（slim 镜像复用预编译 .so），正式部署前务必在 GPU 机器做一次完整源码构建。已修复 `docker/Dockerfile` 中对已删 `examples/`、`benchmarks/` 的 COPY 引用，并移除因此不可用的 `vllm-sagemaker` 阶段；删除 r6a 遗留的 Legacy `_C` HIP 构建块，修复其中未闭合 `set(VLLM_EXT_SRC` 导致的 CMake 解析错误；清理已删 MiniMax-M3 kernel 的专用 CMake 编译配置，同时保留公共 CUDA gencode 设置。完整编译与运行结果待服务器验证。
 
 ---
 
