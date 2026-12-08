@@ -163,7 +163,7 @@ r4 全部完成后的追加轮次，按风险从低到高：
 
 **全部轮次已完成**：L0（资产）→ L1（模型与解析链）→ L2（平台与后端）→ L3（组件）→ L4（可选模块）→ L5（收尾清理）→ L6（镜像构建优化）。后续事项：
 
-1. **完整源码构建验证**：r3b 的 csrc 删除未经过完整编译验证（slim 镜像复用预编译 .so），正式部署前务必在 GPU 机器做一次完整源码构建。
+1. **完整源码构建验证**：r3b 的 csrc 删除未经过完整编译验证（slim 镜像复用预编译 .so），正式部署前务必在 GPU 机器做一次完整源码构建。已修复 `docker/Dockerfile` 中对已删 `examples/`、`benchmarks/` 的 COPY 引用，并移除因此不可用的 `vllm-sagemaker` 阶段；完整编译与运行结果待服务器验证。
 
 ---
 
@@ -204,6 +204,25 @@ docker run --rm --gpus all -v /data/models/Qwen3.8-27B:/model \
   vllm-slim:rN --model /model
 # 期望结尾输出：SLIM_CHECK PASSED（退出码 0）
 ```
+
+**完整源码构建（验证 C++/CUDA 编译链路）**：
+
+slim 镜像只替换 Python 并复用预编译扩展，不能验证 `csrc/` 和 CMake 修改。完整构建使用 `docker/Dockerfile` 的 `vllm-openai` 目标；`VLLM_USE_PRECOMPILED=""` 禁止复用预编译 wheel，`--no-cache-filter csrc-build` 强制实际重编扩展：
+
+```bash
+docker build \
+  --build-arg HTTP_PROXY=http://192.168.1.104:7890 \
+  --build-arg HTTPS_PROXY=http://192.168.1.104:7890 \
+  --build-arg max_jobs=2 \
+  --build-arg nvcc_threads=8 \
+  --build-arg VLLM_USE_PRECOMPILED="" \
+  --no-cache-filter csrc-build \
+  -f docker/Dockerfile \
+  --target vllm-openai \
+  -t vllm-qwen:source-full-build .
+```
+
+构建参数中的代理用于 Dockerfile 内的下载；若拉取基础镜像时在 `auth.docker.io` 超时，还需单独给 Docker 守护进程配置代理。构建成功后，将验证方式 A 中的镜像替换为 `vllm-qwen:source-full-build`，确认模型加载和真实请求均正常。
 
 ## 5. 失败回退
 
