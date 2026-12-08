@@ -47,7 +47,6 @@ cuda_only_run_all_patterns:
   - "requirements/test/cuda.txt"
   - "cmake/external_projects/deepgemm.cmake"
   - "cmake/external_projects/deepselect.cmake"
-  - "cmake/external_projects/flashkda.cmake"
   - "cmake/external_projects/flashmla.cmake"
   - "cmake/external_projects/fmha_sm100.cmake"
   - "cmake/external_projects/tml_fa4.cmake"
